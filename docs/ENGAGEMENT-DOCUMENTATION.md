@@ -28,19 +28,69 @@ SID `S-1-5-21-683171255-2908406007-4154336196`
 
 ## 1.2 Credentials in use
 
-| Service | Username | Password | Notes |
-|---|---|---|---|
-| Dashboard | `admin` | `admin` | reset from a prior value |
-| Indexer | `admin` | `admin` | `internal_users.yml` hash reset via Python scrypt |
-| Wazuh API | `wazuh` | `API_PASSWORD_NOT_RECORDED` | `rbac.db` reset |
-| Wazuh API (wui) | `wazuh-wui` | `API_PASSWORD_NOT_RECORDED` | also patched into `wazuh.yml` line 225 |
-| DC SSH | `vagrant` | `vagrant` | `sevenkingdoms\vagrant`, **local** admin only |
-| Domain Admin | `SEVENKINGDOMS\Administrator` | `8dCT-<REDACTED>` | found in `adcs_round.sh` |
+No passwords are recorded in this document. Every credential is set at deployment
+time and stored only on the server. Use the sections below to set or rotate each one.
 
-> **Discrepancy:** `E:\CyberSecurity\Obsidian_try_hack_me-notes\tryhackme\GOAD\Reference\Lab Credentials.md`
-> states on lines 57–58 that the Domain Administrator password for this build is **unknown**,
-> and lists `Password123!` and `vagrant` as `STATUS_LOGON_FAILURE`. The working credential
-> `8dCT-<REDACTED>` is **not** in that document. The doc is stale and should be corrected.
+| Service | Username | Where the password lives |
+|---|---|---|
+| Dashboard | `admin` | indexer internal user DB (see 1.2.1) |
+| Indexer | `admin` | indexer internal user DB (see 1.2.1) |
+| Wazuh API | `wazuh` | API RBAC database (see 1.2.2) |
+| Wazuh API (wui) | `wazuh-wui` | API RBAC DB + `wazuh.yml` (see 1.2.2) |
+| DC SSH | `vagrant` | local Windows account (see 1.2.3) |
+| Domain Admin | `SEVENKINGDOMS\Administrator` | Active Directory (see 1.2.3) |
+
+### 1.2.1 Set the dashboard / indexer password
+
+The dashboard and indexer share the OpenSearch Security internal user database.
+Passwords are stored as hashes in `internal_users.yml` — never as plaintext.
+
+```bash
+# 1. generate a hash for the new password
+/usr/share/wazuh-indexer/plugins/opensearch-security/tools/hash.sh -p 'YOUR_NEW_PASSWORD'
+
+# 2. paste the printed hash into the `hash:` field for the `admin` user in
+#    /etc/wazuh-indexer/opensearch-security/internal_users.yml
+
+# 3. apply the change
+/usr/share/wazuh-indexer/plugins/opensearch-security/tools/securityadmin.sh \
+  -cd /etc/wazuh-indexer/opensearch-security/ -nhnv \
+  -cacert /etc/wazuh-indexer/certs/root-ca.pem \
+  -cert   /etc/wazuh-indexer/certs/admin.pem \
+  -key    /etc/wazuh-indexer/certs/admin-key.pem \
+  -h 127.0.0.1
+```
+
+Then update any consumer of those credentials (Filebeat, dashboards, scripts).
+
+### 1.2.2 Set the Wazuh API password
+
+```bash
+# interactive helper — sets the password and updates every place it is referenced
+sudo /var/ossec/bin/wazuh-passwords-tool.sh -u wazuh     -p 'YOUR_NEW_PASSWORD'
+sudo /var/ossec/bin/wazuh-passwords-tool.sh -u wazuh-wui -p 'YOUR_NEW_PASSWORD'
+```
+
+`wazuh-wui` is the account the dashboard uses; its password must also match the
+`api.password` entry in `/usr/share/wazuh-dashboard/data/wazuh/config/wazuh.yml`.
+Restart the dashboard after changing it.
+
+### 1.2.3 Set the lab (domain) passwords
+
+These belong to the GOAD lab build, not to Wazuh. Set them on the domain controller:
+
+```powershell
+# local administrator account on the DC
+net user Administrator "YOUR_NEW_PASSWORD"
+
+# domain administrator
+net user Administrator "YOUR_NEW_PASSWORD" /domain
+
+# the SSH/service account used for automation
+net user vagrant "YOUR_NEW_PASSWORD" /domain
+```
+
+Record the values in your own secrets store — not in this repository.
 
 ## 1.3 Paths
 
@@ -50,7 +100,7 @@ SID `S-1-5-21-683171255-2908406007-4154336196`
 | Rule files | `/var/ossec/etc/rules/` |
 | Alert archive | `/var/ossec/logs/alerts/2026/{Nov,Dec}/` |
 | Raw event archive | `/var/ossec/logs/archives/` |
-| Indexer credentials | `/root/.wazuh_index_cred` (`admin:admin`) |
+| Indexer credentials | `/root/.wazuh_index_cred` (root-only, 600) |
 | Local working copy | `C:\Users\karuppasamy k\wazuh-eval\` |
 | PDF deliverables | `E:\Chain of Attack\` |
 
@@ -1097,7 +1147,7 @@ rewritten in place with dated, evidence-bearing corrections.
 
 | Claim | Reality | Evidence |
 |---|---|---|
-| "Domain Administrator password for this build is **unknown**" (lines 57–58) | It is **`8dCT-<REDACTED>`** | captured in `adcs_round.sh` line 6: `ADM="$DOM/Administrator:8dCT-<REDACTED>"`; verified repeatedly via `net use` |
+| "Domain Administrator password for this build is **unknown**" (lines 57–58) | The password is set during the GOAD build and captured in `adcs_round.sh`; it was verified repeatedly via `net use`. Not reproduced here. |
 | "`robb.stark` [does] not exist here" (line 69) | Exists in **`north.sevenkingdoms.local`** | `CN=robb.stark,CN=Users,DC=north,DC=sevenkingdoms,DC=local`; 46,994 archive hits (25,092 winterfell, 21,900 castelblack, 3 kingslanding) |
 | "Zero accounts have `DoesNotRequirePreAuth`" (line 75) | True *now*, **false during the campaign** | `svc_asrep` created 2026-11-25 00:51:04 UTC, deleted 00:56:09 UTC, now `IsDeleted: True` in the recycle bin; alert `100103` fired 00:52:12.952Z with `preAuthType: 0` |
 | "`hodor` does not exist" | **Correct** | 0 occurrences in two days of archives |
