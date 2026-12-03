@@ -1,0 +1,54 @@
+<group name="windows,phase10,">
+
+  <rule id="100310" level="10">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4663$</field>
+    <field name="win.eventdata.objectName" type="pcre2">(?i)(ntds\.dit|\\config\\(sam|security|system))</field>
+    <description>PHASE10: access to NTDS or a registry hive file - $(win.eventdata.objectName)</description>
+    <mitre><id>T1003.003</id></mitre>
+  </rule>
+
+  <rule id="100311" level="10">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4663$</field>
+    <field name="win.eventdata.objectName" type="pcre2">(?i)\.(kdbx|pfx|pem|key|ovpn|ppk)$</field>
+    <description>PHASE10: access to a key-material file - $(win.eventdata.objectName) by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1552.001</id></mitre>
+  </rule>
+
+  <rule id="100312" level="13">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(amsiutils|amsiscanbuffer|amsi\.dll)</field>
+    <description>PHASE10: AMSI bypass attempted in a PowerShell script block</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+
+  <rule id="100313" level="11">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(invoke-expression|\biex\b|downloadstring|downloaddata|net\.webclient|start-bitstransfer|frombase64string)</field>
+    <description>PHASE10: PowerShell download or in-memory execution cradle in a script block</description>
+    <mitre><id>T1059.001</id><id>T1027</id></mitre>
+  </rule>
+
+  <rule id="100314" level="14">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(sekurlsa|lsadump|kerberos::golden|invoke-mimikatz|rubeus|safetykatz|sharpkatz|dcsync)</field>
+    <description>PHASE10: credential-theft tooling named in a PowerShell script block</description>
+    <mitre><id>T1003</id><id>T1558</id></mitre>
+  </rule>
+
+  <rule id="100315" level="12">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(add-adgroupmember[^\n]*domain admins|net\s+group[^\n]*domain admins[^\n]*/add|dsmod\s+group[^\n]*-addmbr)</field>
+    <description>PHASE10: privileged group modification issued from a script block</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="100316" level="10">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(set-mppreference[^\n]*-disable|add-mppreference[^\n]*exclusionpath|netsh\s+advfirewall\s+set[^\n]*off)</field>
+    <description>PHASE10: defence-evasion script - Defender or firewall tampering</description>
+    <mitre><id>T1562.001</id><id>T1562.004</id></mitre>
+  </rule>
+
+</group>

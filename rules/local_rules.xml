@@ -1,0 +1,1476 @@
+<group name="windows,ad_attack,">
+  <!-- Kerberoasting: RC4 service ticket (classic offline-crackable) -->
+  <rule id="100101" level="13">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <field name="win.eventdata.serviceName" negate="yes" type="pcre2">\$</field>
+    <description>Kerberoasting: RC4 service ticket requested for $(win.eventdata.serviceName) by $(win.eventdata.targetUserName)</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+  <!-- PATCH 2026-12-02: AES Kerberoast coverage.
+       Measured across the archives: 44,170 x 4769, of which 43,957 were AES (0x12)
+       and only 4 were RC4 (0x17). 100101 matches 0x17 only, so AES roasting was
+       invisible. A bare 0x12 match would fire 43,957 times on routine machine-account
+       TGS traffic, so the serviceName exclusion list below is copied verbatim from
+       100104, which is proven on this estate.
+       Replay against all 43,976 AES tickets: 36 fire, 43,940 suppressed (99.92%). -->
+  <rule id="100106" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x12$</field>
+    <field name="win.eventdata.serviceName" negate="yes" type="pcre2">\$|^krbtgt$|^[A-Z]+\.LOCAL$|(?i)^(cifs|host|ldap|restrictedkrbhost|termsrv)/</field>
+    <description>Kerberoasting (AES): service ticket for user SPN $(win.eventdata.serviceName) by $(win.eventdata.targetUserName)</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
+
+  <!-- Service ticket requested for a USER account (Kerberoast precursor) -->
+  <rule id="100104" level="10">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.serviceName" negate="yes" type="pcre2">\$|^krbtgt$|^[A-Z]+\.LOCAL$|(?i)^(cifs|host|ldap|restrictedkrbhost|termsrv)/</field>
+    <description>Service ticket requested for user account $(win.eventdata.serviceName) by $(win.eventdata.targetUserName)</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
+  <!-- DCSync: directory replication rights used (exclude DC machine accounts) -->
+  <rule id="100102" level="14">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.properties" type="pcre2">1131f6aa-9c07-11d1-f79f-00c04fc2dcd2|1131f6ad-9c07-11d1-f79f-00c04fc2dcd2</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">\$$</field>
+    <description>DCSync: directory replication rights used by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1003.006</id>
+    </mitre>
+  </rule>
+
+  <!-- Password spray: repeated failed logons -->
+  <rule id="100105" level="10" frequency="4" timeframe="120">
+    <if_matched_sid>60122</if_matched_sid>
+    <description>Password spray: multiple failed logon attempts in a short window</description>
+    <mitre>
+      <id>T1110.003</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== ACL ABUSE / AD OBJECT TAMPERING =====
+       NOTE: this is the generic catch-all for directory writes. It must
+       NOT pre-empt the attribute-specific rules (100170-100175, 100260-100275)
+       which carry higher severity and exact ATT&CK mapping. Those live later
+       in the file, so this rule excludes their attributes explicitly. -->
+
+  <rule id="100120" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.objectClass" type="pcre2">(?i)^(user|group|computer)$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" negate="yes" type="pcre2">(?i)^(msDS-KeyCredentialLink|sIDHistory|servicePrincipalName|userAccountControl|primaryGroupID|msDS-AllowedToDelegateTo|msDS-AllowedToActOnBehalfOfOtherIdentity|nTSecurityDescriptor|member)$</field>
+    <description>AD object modified (possible ACL abuse): $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <rule id="100121" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4724$</field>
+    <description>Password reset attempt by $(win.eventdata.subjectUserName) on $(win.eventdata.targetUserName)</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <rule id="100122" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4738$</field>
+    <description>AD user account changed by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <!-- GPO tampering via SYSVOL file integrity -->
+  <rule id="100126" level="12">
+    <if_sid>550</if_sid>
+    <field name="syscheck.path" type="pcre2">(?i)sysvol\\\\domain\\\\(policies|scripts)</field>
+    <description>GPO/SYSVOL content modified on DC (possible GPO abuse): $(syscheck.path)</description>
+    <mitre>
+      <id>T1484.001</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== ADCS ABUSE ===== -->
+
+  <rule id="100123" level="11">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4886$</field>
+    <description>ADCS: certificate request received</description>
+    <mitre>
+      <id>T1649</id>
+    </mitre>
+  </rule>
+
+  <rule id="100124" level="11">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4887$</field>
+    <description>ADCS: certificate issued - possible ESC abuse</description>
+    <mitre>
+      <id>T1649</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== MSSQL ACCESS ===== -->
+
+  <rule id="100132" level="8">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Application$</field>
+    <field name="win.system.eventID">^33205$</field>
+    <description>MSSQL audit: $(win.eventdata.action_id) by $(win.eventdata.server_principal_name) from $(win.eventdata.client_ip)</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <rule id="100130" level="8">
+    <if_group>sysmon_event3</if_group>
+    <field name="win.eventdata.destinationPort">^1433$</field>
+    <description>Sysmon: MSSQL connection to $(win.eventdata.destinationIp):1433 from $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1210</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== SENSITIVE SHARE ACCESS (SYSVOL / NETLOGON) ===== -->
+
+
+  <!-- AS-REP Roasting: TGT without pre-authentication -->
+  <!-- RESTORED 2026-12-03: this rule was present in local_rules.xml.bak-100106-20261202T160343
+       and silently vanished from the live file between 16:03 on 12-02 and 01:08 on 12-03.
+       It had fired 196 times historically, so its absence was a live detection regression.
+       SYSVOL/NETLOGON access by a non-machine account is DC replication / GPP / credential
+       hunting, not normal replication traffic (which always comes from a machine account). -->
+  <rule id="100131" level="8">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5140$|^5145$</field>
+    <field name="win.eventdata.shareName" type="pcre2">(?i)SYSVOL|NETLOGON</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">\$$</field>
+    <description>Sensitive share accessed: $(win.eventdata.shareName) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1039</id>
+    </mitre>
+  </rule>
+
+  <rule id="100103" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.preAuthType">^0$</field>
+    <description>AS-REP Roasting: TGT requested without pre-authentication for $(win.eventdata.targetUserName)</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+  </rule>
+
+  <!-- Sysmon event 10: LSASS access (channel-based, ruleset-version agnostic) -->
+  <rule id="100110" level="13">
+    <if_group>sysmon_event_10</if_group>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)lsass\.exe</field>
+    <description>Sysmon: possible credential access against LSASS by $(win.eventdata.sourceImage)</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Sysmon event 1: encoded PowerShell (channel-based) -->
+  <rule id="100111" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)-e(nc|ncodedcommand)\s</field>
+    <description>Sysmon: PowerShell executed with an encoded command</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== MSSQL login audit (ERRORLOG text) ===== -->
+
+  <rule id="100133" level="8">
+    <match>Login succeeded for user</match>
+    <description>MSSQL: successful login</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <rule id="100134" level="10">
+    <match>Login failed for user</match>
+    <description>MSSQL: failed login attempt</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- MSSQL: network logon by a SQL service account (4624 type 3) -->
+  <rule id="100136" level="8">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^3$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^(sql_svc|samwell\.tarly|jon\.snow)$</field>
+    <description>MSSQL: remote logon to SQL service account $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1078</id>
+      <id>T1210</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== LDAP expensive query (enumeration) ===== -->
+
+  <rule id="100135" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Directory Service$</field>
+    <field name="win.system.eventID">^1644$</field>
+    <description>LDAP: expensive/inefficient query - possible directory enumeration</description>
+    <mitre>
+      <id>T1087.002</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== ADCS CA database change ===== -->
+
+  <rule id="100127" level="11">
+    <if_sid>550</if_sid>
+    <field name="syscheck.path" type="pcre2">(?i)certlog</field>
+    <description>ADCS: CA database modified - possible certificate issuance abuse</description>
+    <mitre>
+      <id>T1649</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TIER-0 DETECTIONS  (production-critical, high fidelity)
+       Mapped to Defender for Identity / SigmaHQ coverage lists
+       ============================================================ -->
+
+  <!-- Privileged group membership change (Domain/Enterprise/Schema Admins) -->
+  <rule id="100140" level="14">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4728$|^4732$|^4756$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)(domain admins|enterprise admins|schema admins|administrators|account operators|backup operators|server operators|group policy creator owners|protected users)</field>
+    <description>CRITICAL: privileged group modified - $(win.eventdata.memberName) added to $(win.eventdata.targetUserName) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Any group membership change (lower severity, gold for triage) -->
+  <rule id="100141" level="7">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4728$|^4732$|^4756$</field>
+    <description>Security group membership changed: $(win.eventdata.memberName) to $(win.eventdata.targetUserName) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Audit log cleared - ATTACKER ANTI-FORENSICS -->
+  <rule id="100142" level="16">
+    <if_sid>63103</if_sid>
+    <field name="win.system.eventID">^1102$</field>
+    <description>CRITICAL: Windows security audit log cleared by $(win.eventdata.subjectUserName) - possible anti-forensics</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Audit policy tampering (4719) -->
+  <rule id="100143" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4719$</field>
+    <description>Audit policy changed on DC by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1562.002</id>
+    </mitre>
+  </rule>
+
+  <!-- New account created -->
+  <rule id="100144" level="9">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4720$</field>
+    <description>New AD account created: $(win.eventdata.targetUserName) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1136.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Account created AND added to privileged group (correlation) -->
+  <rule id="100145" level="15" frequency="2" timeframe="300">
+    <if_matched_sid>100140</if_matched_sid>
+    <description>CRITICAL: privileged group modified shortly after account creation - possible persistence</description>
+    <mitre>
+      <id>T1098.001</id>
+      <id>T1136.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Kerberos pre-auth failure (4771) - spray / password guessing -->
+  <rule id="100160" level="0">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4771$</field>
+    <description>Kerberos pre-authentication failed</description>
+  </rule>
+
+  <rule id="100146" level="10" frequency="5" timeframe="120">
+    <if_group>windows</if_group>
+    <if_matched_sid>100160</if_matched_sid>
+    <description>Kerberos: multiple pre-authentication failures - possible password spray against $(win.eventdata.targetUserName)</description>
+    <mitre>
+      <id>T1110.003</id>
+    </mitre>
+  </rule>
+
+  <!-- NTLM credential validation (4776) - relay / spray indicator -->
+  <rule id="100161" level="0">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4776$</field>
+    <description>NTLM credential validation</description>
+  </rule>
+
+  <rule id="100147" level="8" frequency="10" timeframe="120">
+    <if_matched_sid>100161</if_matched_sid>
+    <description>NTLM: multiple credential validations - possible relay or spray activity</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1557.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Special privileges assigned (4672) to a non-service account -->
+  <rule id="100148" level="9">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4672$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)^(SYSTEM|LOCAL SERVICE|NETWORK SERVICE|.*\$$)</field>
+      <!-- PHASE28/FIX2 gate (measured 2026-12-03): 36,328 alerts -> 33.
+           35,761 carry SeEnableDelegationPrivilege: the routine full-admin logon
+           signature (robb.stark / vagrant). 534 are VIRTUAL USERS\sshd_* SSH sessions,
+           the stock artifact of OS credssp:passthrough for local logons.
+           Survivors are SeAssignPrimaryTokenPrivilege = real impersonation. -->
+      <field name="win.eventdata.privilegeList" negate="yes" type="pcre2">SeEnableDelegationPrivilege</field>
+      <field name="win.eventdata.subjectDomainName" negate="yes" type="pcre2">^VIRTUAL USERS$</field>
+    <description>Special privileges assigned to $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1078.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Service installed on DC (persistence) -->
+  <rule id="100149" level="11">
+    <if_sid>61138</if_sid>
+    <field name="win.system.channel">^System$</field>
+    <field name="win.system.eventID">^7045$</field>
+    <description>New service installed: $(win.eventdata.serviceName) - possible persistence</description>
+    <mitre>
+      <id>T1543.003</id>
+    </mitre>
+  </rule>
+
+  <!-- Sysmon: process injection / CreateRemoteThread -->
+  <rule id="100150" level="13">
+    <if_group>sysmon_event8</if_group>
+    <field name="win.system.eventID">^8$|^25$</field>
+    <description>Sysmon: possible process injection by $(win.eventdata.sourceImage)</description>
+    <mitre>
+      <id>T1055</id>
+    </mitre>
+  </rule>
+
+  <!-- Sysmon: suspicious LOLBin execution -->
+  <rule id="100151" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(certutil|bitsadmin|mshta|regsvr32|rundll32|wmic|installutil|msbuild)\.exe$</field>
+    <description>Sysmon: potential LOLBin abuse - $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1218</id>
+    </mitre>
+  </rule>
+
+  <!-- Sysmon: DNS query to rare/suspicious TLD (C2) -->
+  <rule id="100152" level="8">
+    <if_group>sysmon_event_22</if_group>
+    <field name="win.eventdata.queryName" type="pcre2">(?i)\.(onion|bit|top|xyz|tk|ml|ga|cf|gq)$</field>
+    <description>Sysmon: DNS query to suspicious TLD: $(win.eventdata.queryName)</description>
+    <mitre>
+      <id>T1071.004</id>
+    </mitre>
+  </rule>
+
+  <!-- Windows Defender disabled / tampered -->
+  <rule id="100153" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5001$|^5010$|^5012$</field>
+    <description>Windows Defender real-time protection changed - possible defense evasion</description>
+    <mitre>
+      <id>T1562.001</id>
+    </mitre>
+  </rule>
+
+  <!-- DCShadow / rogue DC replication registration -->
+  <rule id="100154" level="16">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5137$|^5136$</field>
+    <field name="win.eventdata.objectClass" type="pcre2">(?i)server|nTDSDSA</field>
+    <description>CRITICAL: directory server object created/modified - possible DCShadow</description>
+    <mitre>
+      <id>T1207</id>
+    </mitre>
+  </rule>
+
+  <!-- ===== DIRECTORY OBJECT CHANGES (5136) ===== -->
+
+  <!-- Privileged group 'member' attribute changed - the authoritative group-abuse signal -->
+  <rule id="100170" level="16">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.objectDN" type="pcre2">(?i)CN=(Domain Admins|Enterprise Admins|Schema Admins|Administrators|Account Operators|Backup Operators|Server Operators|Group Policy Creator Owners|Protected Users),</field>
+    <field name="win.eventdata.attributeLDAPDisplayName">^member$</field>
+    <description>CRITICAL: privileged group membership changed via directory write by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098.001</id>
+    </mitre>
+  </rule>
+
+  <!-- GPO object modified (versionNumber / gPCFileSysPath changes) -->
+  <rule id="100171" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.objectClass">^groupPolicyContainer$</field>
+    <description>GPO object modified by $(win.eventdata.subjectUserName): $(win.eventdata.attributeLDAPDisplayName)</description>
+    <mitre>
+      <id>T1484.001</id>
+    </mitre>
+  </rule>
+
+  <!-- userAccountControl change (flag tampering: no preauth, no expiry, delegation) -->
+  <rule id="100172" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName">^userAccountControl$</field>
+    <description>userAccountControl modified by $(win.eventdata.subjectUserName) on $(win.eventdata.objectDN) - possible AS-REP/delegation setup</description>
+    <mitre>
+      <id>T1098</id>
+      <id>T1558.004</id>
+    </mitre>
+  </rule>
+
+  <!-- servicePrincipalName added (Kerberoastable account creation) -->
+  <rule id="100173" level="11">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName">^servicePrincipalName$</field>
+    <description>SPN added to $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName) - account became Kerberoastable</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
+  <!-- msDS-AllowedToDelegateTo change (delegation abuse) -->
+  <rule id="100174" level="13">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)msDS-AllowedToDelegateTo|msDS-AllowedToActOnBehalfOfOtherIdentity</field>
+    <description>Kerberos delegation configured on $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName) - RBCD/constrained delegation abuse</description>
+    <mitre>
+      <id>T1134.001</id>
+      <id>T1134.003</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: RECONNAISSANCE / DISCOVERY  (TA0007)
+       ============================================================ -->
+
+  <!-- Local/domain user enumeration via net.exe -->
+  <rule id="100180" level="6">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(net|net1|whoami|nltest|dsquery|dsenum|adfind|adexplorer)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(user\s+/domain|group\s+/domain|/domain_trusts|whoami\s+/all|dsquery\s+\*|objectclass=\*)</field>
+    <description>Recon: domain enumeration - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1087.002</id>
+      <id>T1069.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Remote system / share discovery -->
+  <rule id="100181" level="5">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(net\s+view|net\s+share|Get-NetComputer|Get-ADComputer|nltest\s+/dclist|ping\s+-n\s+1)</field>
+    <description>Recon: remote system or share enumeration - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1018</id>
+      <id>T1135</id>
+    </mitre>
+  </rule>
+
+  <!-- Security tool / AV discovery -->
+  <rule id="100182" level="7">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(Get-MpComputerStatus|Get-MpThreat|sc\s+query\s+(windefend|wazuh|sense|csagent)|tasklist.*(av|edr|sysmon))</field>
+    <description>Discovery: security product enumeration (defence evasion recon)</description>
+    <mitre>
+      <id>T1518.001</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: INITIAL ACCESS  (TA0001)
+       ============================================================ -->
+
+  <!-- Remote logon to a server from a workstation (RDP/SMB entry) -->
+  <rule id="100183" level="7">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^10$</field>
+    <description>Initial Access: RDP logon by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1021.001</id>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <!-- Explicit credential use (runas / PTH precursor) -->
+  <rule id="100184" level="9">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4648$</field>
+    <field name="win.eventdata.targetUserName" negate="yes" type="pcre2">\$$</field>
+    <description>Explicit credentials used by $(win.eventdata.subjectUserName) for $(win.eventdata.targetUserName) to $(win.eventdata.targetServerName)</description>
+    <mitre>
+      <id>T1078</id>
+      <id>T1550.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Phishing payload: Office spawning a shell -->
+  <rule id="100185" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\(winword|excel|powerpnt|outlook|msaccess)\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|certutil|bitsadmin)\.exe$</field>
+    <description>Initial Access: Office spawned $(win.eventdata.image) - possible phishing payload</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Downloaded executable (browser/mail client) - excludes double extensions,
+       which are handled by the higher-severity rules 100240/100241 -->
+  <rule id="100186" level="8">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\Downloads\\.*\.(exe|dll|scr|hta|js|vbs|ps1|bat|cmd)$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2" negate="yes">(?i)\.(pdf|docx?|xlsx?|pptx?|txt|rtf|odt|csv|jpe?g|png|gif|bmp|tiff?|mp[34]|avi|mov|wav|zip|rar|7z|iso|html?|xml|json|log)\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|wsf|wsh|hta|ps1|msi|lnk|dll|jar|reg|chm|cpl)$</field>
+    <description>Initial Access: executable written to Downloads - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1105</id>
+      <id>T1566</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: EXECUTION  (TA0002)
+       ============================================================ -->
+
+  <!-- Encoded PowerShell command -->
+  <rule id="100187" level="11">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|pwsh)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(-enc|-encodedcommand|-e\s+[A-Za-z0-9+/=]{40,}|frombase64string)</field>
+    <description>Execution: encoded PowerShell command</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+  </rule>
+
+  <!-- PowerShell download cradle / IEX -->
+  <rule id="100188" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(iex\s*\(|invoke-expression|downloadstring|downloaddata|net\.webclient|invoke-webrequest.*-outfile|start-bitstransfer)</field>
+    <description>Execution: PowerShell download cradle / in-memory execution</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- PowerShell ScriptBlock logging (4104) -->
+  <rule id="100189" level="9">
+    <if_group>windows</if_group>
+    <field name="win.system.channel" type="pcre2">(?i)PowerShell/Operational</field>
+    <field name="win.system.eventID">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(mimikatz|sekurlsa|invoke-mimikatz|amsiutils|reflection\.assembly|kerberos::|lsadump|dcsync)</field>
+    <description>Execution: PowerShell script block contains credential-theft keywords</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1003</id>
+    </mitre>
+  </rule>
+
+  <!-- WMI remote process creation -->
+  <rule id="100190" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(wmic|wmiprvse)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(process\s+call\s+create|/node:)</field>
+    <description>Execution: WMI remote process creation - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1047</id>
+    </mitre>
+  </rule>
+
+  <!-- MSHTA / regsvr32 / rundll32 remote script execution -->
+  <rule id="100191" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(mshta\s+https?://|regsvr32.*scrobj\.dll|regsvr32.*/i:http|rundll32.*javascript:|rundll32.*url\.dll)</field>
+    <description>Execution: signed-binary proxy execution (mshta/regsvr32/rundll32)</description>
+    <mitre>
+      <id>T1218.005</id>
+      <id>T1218.010</id>
+      <id>T1218.011</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: PERSISTENCE  (TA0003)
+       ============================================================ -->
+
+  <!-- Scheduled task created (4698) -->
+  <rule id="100192" level="10">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4698$</field>
+    <description>Persistence: scheduled task created by $(win.eventdata.subjectUserName) - $(win.eventdata.taskName)</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+  </rule>
+
+  <!-- schtasks.exe via Sysmon -->
+  <rule id="100193" level="9">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\schtasks\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)/create</field>
+    <description>Persistence: scheduled task created via schtasks - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+  </rule>
+
+  <!-- Registry Run key persistence -->
+  <rule id="100194" level="11">
+    <if_sid>92300</if_sid>
+    <description>Persistence: registry Run key modified - $(win.eventdata.targetObject)</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Service creation (7045 / 4697) -->
+  <rule id="100195" level="11">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4697$</field>
+    <description>Persistence: service installed by $(win.eventdata.subjectUserName) - $(win.eventdata.serviceName)</description>
+    <mitre>
+      <id>T1543.003</id>
+    </mitre>
+  </rule>
+
+  <!-- Winlogon helper / accessibility backdoor -->
+  <rule id="100196" level="13">
+    <if_group>sysmon_event_13</if_group>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)(Winlogon\\+(Shell|Userinit|Notify)|Image File Execution Options\\+(sethc|utilman|osk|magnify|narrator))</field>
+    <description>Persistence: Winlogon/IFEO hijack - $(win.eventdata.targetObject)</description>
+    <mitre>
+      <id>T1547.004</id>
+      <id>T1546.008</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: CREDENTIAL ACCESS  (TA0006) - additions
+       ============================================================ -->
+
+  <!-- LSASS memory access (Sysmon EID 10) -->
+  <rule id="100197" level="16">
+    <if_group>sysmon_event_10</if_group>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\lsass\.exe$</field>
+    <field name="win.eventdata.grantedAccess" type="pcre2">^(0x1010|0x1410|0x1438|0x143a|0x1fffff|0x40|0x1000|0x1418)$</field>
+    <description>CRITICAL: LSASS memory access by $(win.eventdata.sourceImage) - possible credential dumping</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+
+  <!-- NTDS.dit access / copy -->
+  <rule id="100198" level="16">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(ntds\.dit|ntdsutil.*(activate instance|ifm)|esentutl.*ntds|vssadmin.*create.*shadow)</field>
+    <description>CRITICAL: NTDS.dit extraction attempt - credential theft of entire domain</description>
+    <mitre>
+      <id>T1003.003</id>
+    </mitre>
+  </rule>
+
+  <!-- SAM hive dump -->
+  <rule id="100199" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(reg\s+save.*(sam|security|system)|esentutl.*\\\\config\\\\sam|vssadmin.*shadow)</field>
+    <description>Credential Access: SAM/SECURITY hive dump attempt</description>
+    <mitre>
+      <id>T1003.002</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: LATERAL MOVEMENT  (TA0008)
+       ============================================================ -->
+
+  <!-- SMB admin share access (ADMIN$/C$) -->
+  <rule id="100200" level="8">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5140$</field>
+    <field name="win.eventdata.shareName" type="pcre2">(?i)^\\\\(ADMIN\$|C\$|IPC\$)$</field>
+    <description>Lateral Movement: admin share $(win.eventdata.shareName) accessed by $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1021.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Pass-the-hash / NTLM network logon pattern -->
+  <rule id="100201" level="9" frequency="6" timeframe="120">
+    <if_matched_sid>100161</if_matched_sid>
+    <description>Lateral Movement: NTLM validation burst - possible pass-the-hash</description>
+    <mitre>
+      <id>T1550.002</id>
+    </mitre>
+  </rule>
+
+  <!-- WinRM / PSRemoting lateral movement -->
+  <rule id="100202" level="9">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\wsmprovhost\.exe$</field>
+    <description>Lateral Movement: command executed via WinRM/PSRemoting - $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1021.006</id>
+    </mitre>
+  </rule>
+
+  <!-- PsExec-style service execution -->
+  <rule id="100203" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(PSEXESVC|remcomsvc|smbexec|winexesvc)\.exe$</field>
+    <description>Lateral Movement: PsExec-style remote execution (PSEXESVC)</description>
+    <mitre>
+      <id>T1569.002</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: COLLECTION  (TA0009)
+       ============================================================ -->
+
+  <!-- Archive creation of collected data -->
+  <rule id="100204" level="8">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(7z|rar|winrar|tar|zip).*(a|compress).*\.(zip|rar|7z)\b</field>
+    <description>Collection: data archived before exfiltration - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1560.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Bulk copy of sensitive files -->
+  <rule id="100205" level="9">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(copy|xcopy|robocopy).*(\.kdbx|\.pfx|\.pst|\.docx?|\.xlsx?|password|credential|unattend|\.config)</field>
+    <description>Collection: bulk copy of potentially sensitive files</description>
+    <mitre>
+      <id>T1005</id>
+      <id>T1039</id>
+    </mitre>
+  </rule>
+
+  <!-- Clipboard / screen capture tooling -->
+  <rule id="100206" level="7">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(get-clipboard|screenshot|screen.*capture|nircmd.*savescreenshot)</field>
+    <description>Collection: clipboard or screen capture activity</description>
+    <mitre>
+      <id>T1115</id>
+      <id>T1113</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: COMMAND AND CONTROL  (TA0011)
+       ============================================================ -->
+
+  <!-- Beaconing to raw IP over uncommon port -->
+  <rule id="100207" level="8">
+    <if_group>sysmon_event3</if_group>
+    <field name="win.eventdata.destinationPort" type="pcre2">^(4444|5555|8080|8443|1337|9001|4443|53|1234|6667)$</field>
+    <description>C2: outbound connection to $(win.eventdata.destinationIp):$(win.eventdata.destinationPort) by $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1571</id>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+  <!-- DNS tunneling / long encoded query -->
+  <rule id="100208" level="10">
+    <if_group>sysmon_event_22</if_group>
+    <field name="win.eventdata.queryName" type="pcre2">^[A-Za-z0-9+/=]{45,}\.</field>
+    <description>C2: possible DNS tunnelling - long encoded query name</description>
+    <mitre>
+      <id>T1071.004</id>
+      <id>T1048.003</id>
+    </mitre>
+  </rule>
+
+  <!-- Remote monitoring tool install -->
+  <rule id="100209" level="9">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(ngrok|chisel|plink|nc|ncat|socat|anydesk|teamviewer|rustdesk|frpc|ligolo)\.exe$</field>
+    <description>C2: remote-access or tunnelling tool executed - $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1219</id>
+      <id>T1572</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: EXFILTRATION  (TA0010)
+       ============================================================ -->
+
+  <!-- Large upload via curl/Invoke-WebRequest to external host -->
+  <rule id="100210" level="11">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(curl|invoke-webrequest|invoke-restmethod|ftp).*(-T\s|-Method\s+(Put|Post)|uploadfile|--upload-file)</field>
+    <description>Exfiltration: file upload to remote host - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1041</id>
+      <id>T1567.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Cloud storage exfil destinations -->
+  <rule id="100211" level="9">
+    <if_group>sysmon_event_22</if_group>
+    <field name="win.eventdata.queryName" type="pcre2">(?i)(dropbox|mega\.nz|pastebin|transfer\.sh|anonfiles|gofile|wetransfer|0x0\.st|file\.io|discord(app)?\.com/api/webhooks)</field>
+    <description>Exfiltration: DNS lookup to file-sharing/paste service - $(win.eventdata.queryName)</description>
+    <mitre>
+      <id>T1567.002</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: IMPACT  (TA0040)
+       ============================================================ -->
+
+  <!-- Shadow copy deletion (ransomware precursor) -->
+  <rule id="100212" level="16">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(vssadmin.*delete.*shadows|wmic.*shadowcopy.*delete|wbadmin.*delete.*(catalog|backup)|bcdedit.*(recoveryenabled\s+no|bootstatuspolicy\s+ignoreallfailures))</field>
+    <description>CRITICAL: backup/recovery destruction - ransomware precursor (T1490)</description>
+    <mitre>
+      <id>T1490</id>
+    </mitre>
+  </rule>
+
+  <!-- Ransomware extension file write (base) -->
+  <rule id="100220" level="0">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\.(locked|encrypted|crypt|wncry|locky|cerber|ryk|zepto|aaa|ecc|vvv)$</field>
+    <description>File written with ransom extension $(win.eventdata.targetFilename)</description>
+  </rule>
+
+  <!-- Mass file rename / extension change (ransomware) -->
+  <rule id="100213" level="14" frequency="20" timeframe="60">
+    <if_matched_sid>100220</if_matched_sid>
+    <description>CRITICAL: possible ransomware encryption - multiple files renamed with ransom extension</description>
+    <mitre>
+      <id>T1486</id>
+    </mitre>
+  </rule>
+
+  <!-- Critical service stopped (impact / defence evasion) -->
+  <rule id="100214" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^System$</field>
+    <field name="win.system.eventID">^7036$</field>
+    <field name="win.eventdata.param1" type="pcre2">(?i)(Windows Defender|WinDefend|Sense|MsMpSvc|Backup|VSS|Wazuh|ossec)</field>
+    <field name="win.eventdata.param2" type="pcre2">(?i)stopped</field>
+    <description>Impact: critical security/backup service stopped - $(win.eventdata.param1)</description>
+    <mitre>
+      <id>T1489</id>
+      <id>T1562.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Defacement / mass delete -->
+  <rule id="100215" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(cipher\s+/w|del\s+/[fsq].*/s|rd\s+/s\s+/q|Remove-Item.*-Recurse.*-Force|format\s+[a-z]:)</field>
+    <description>Impact: mass file deletion or disk wipe command</description>
+    <mitre>
+      <id>T1485</id>
+      <id>T1561</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: DEFENSE EVASION  (TA0005) - additions
+       ============================================================ -->
+
+  <!-- Sysmon/EDR driver unload or service tamper -->
+  <rule id="100216" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(sc\s+(stop|delete)\s+(sysmon|wazuh|windefend|sense)|fltMC.*unload|Set-MpPreference.*DisableRealtimeMonitoring)</field>
+    <description>CRITICAL: security control tampering - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1562.001</id>
+      <id>T1070</id>
+    </mitre>
+  </rule>
+
+  <!-- AMSI bypass -->
+  <rule id="100217" level="14">
+    <if_group>windows</if_group>
+    <field name="win.system.channel" type="pcre2">(?i)PowerShell/Operational</field>
+    <field name="win.system.eventID">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(amsiutils|amsiInitFailed|AmsiScanBuffer|amsiContext|SetValue.*amsi)</field>
+    <description>CRITICAL: AMSI bypass attempt detected in script block</description>
+    <mitre>
+      <id>T1562.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Timestomping -->
+  <rule id="100218" level="11">
+    <if_group>sysmon_event2</if_group>
+    <description>Defense Evasion: file creation time changed (timestomping) - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1070.006</id>
+    </mitre>
+  </rule>
+
+  <!-- Event log cleared (System/Security/Application) -->
+  <rule id="100219" level="15">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^System$</field>
+    <field name="win.system.eventID">^104$</field>
+    <description>CRITICAL: event log cleared - $(win.eventdata.param1)</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: RECONNAISSANCE  (TA0043)
+       Pre-compromise: scanning, name-resolution poisoning,
+       victim network/identity gathering
+       ============================================================ -->
+
+  <!-- Network connection to a service port (base for scan detection) -->
+  <rule id="100229" level="0">
+    <if_group>sysmon_event3</if_group>
+    <field name="win.eventdata.destinationPort" type="pcre2">^(21|22|23|25|53|80|88|135|139|389|443|445|636|1433|3268|3389|5985|5986)$</field>
+    <description>Network connection to service port $(win.eventdata.destinationPort)</description>
+  </rule>
+
+  <!-- Port scan: one host opening many distinct SMB/RDP/LDAP/WinRM connections -->
+  <rule id="100230" level="6" frequency="12" timeframe="60">
+    <if_matched_sid>100229</if_matched_sid>
+    <description>Reconnaissance: possible port scan - multiple service ports contacted</description>
+    <mitre>
+      <id>T1595</id>
+    </mitre>
+  </rule>
+
+  <!-- LLMNR / NBT-NS poisoning (Responder-style credential harvesting) -->
+  <rule id="100231" level="13">
+    <if_group>sysmon_event_22</if_group>
+    <field name="win.eventdata.queryName" type="pcre2">(?i)^(wpad|isatap|localhost|fileserver|printserver)$</field>
+    <description>Reconnaissance: LLMNR/NBT-NS bait query - possible name-resolution poisoning (Responder)</description>
+    <mitre>
+      <id>T1590</id>
+      <id>T1557.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Victim network identity gathering (DNS zone / trust / subnet discovery) -->
+  <rule id="100232" level="5">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(nslookup\s+|Get-DnsClientServerAddress|Get-DnsClientCache|ipconfig\s+/all|arp\s+-a|route\s+print|Get-AdDomain|Get-NetIPConfiguration)</field>
+    <description>Reconnaissance: network/identity information gathering - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1590</id>
+      <id>T1016</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       TACTIC: RESOURCE DEVELOPMENT  (TA0042)
+       Attacker tooling acquisition & staging on a compromised host
+       ============================================================ -->
+
+  <!-- Obtain Capabilities: known offensive tool binary written to disk -->
+  <rule id="100233" level="16">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\(mimikatz|rubeus|sharphound|bloodhound|sharpview|certify|certipy|seatbelt|watson|adfind|procdump|psexec|ngrok|chisel|socat|rclone|invoke-mimikatz|sharpup|safetykatz|kekeo|impacket)[^\\]*\.(exe|dll|ps1|py|bat)$</field>
+    <description>Resource Development: offensive tool written to disk - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1588</id>
+    </mitre>
+  </rule>
+
+  <!-- Obtain Capabilities: offensive tool executed by name -->
+  <rule id="100234" level="16">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(mimikatz|rubeus|sharphound|sharpview|certify|seatbelt|procdump|kekeo|safetykatz|adfind)\.exe$</field>
+    <description>CRITICAL: known offensive tooling executed - $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1588</id>
+    </mitre>
+  </rule>
+
+  <!-- Stage Capabilities: payload/tool dropped in user or temp staging dir -->
+  <rule id="100235" level="16">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\(AppData\\Local\\Temp|C:\\Temp|C:\\Windows\\Temp|Public\\|ProgramData\\)[^\\]+\.(exe|dll|ps1|vbs|js|hta|bat|scr)$</field>
+    <description>Resource Development: executable staged in a temp/public path - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1608</id>
+    </mitre>
+  </rule>
+
+  <!-- Develop Capabilities: base64 / obfuscated script written to disk -->
+  <rule id="100236" level="8">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\.(ps1|vbs|js|hta|bat|cmd)$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|pwsh|cscript|wscript|mshta)\.exe$</field>
+    <description>Resource Development: script payload created by scripting engine - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1587</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       DOUBLE FILE EXTENSION  (T1036.007 - masquerading)
+       Windows hides the final extension by default, so
+       "invoice.pdf.exe" renders to the user as "invoice.pdf".
+       ============================================================ -->
+
+  <!-- Double extension: document/media extension before an executable one -->
+  <rule id="100240" level="14">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\.(pdf|docx?|xlsx?|pptx?|txt|rtf|odt|csv|jpe?g|png|gif|bmp|tiff?|mp[34]|avi|mov|wav|zip|rar|7z|iso|html?|xml|json|log)\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|wsf|wsh|hta|ps1|msi|lnk|dll|jar|reg|chm|cpl)$</field>
+    <description>CRITICAL: double-extension file created - disguised executable $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1036.007</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Double extension arriving via a download (Mark-of-the-Web) -->
+  <rule id="100241" level="15">
+    <if_group>sysmon_event_15</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\.(pdf|docx?|xlsx?|pptx?|txt|rtf|odt|csv|jpe?g|png|gif|bmp|tiff?|mp[34]|avi|mov|wav|zip|rar|7z|iso|html?|xml|json|log)\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|wsf|wsh|hta|ps1|msi|lnk|jar|reg|chm|cpl)$</field>
+    <description>CRITICAL: downloaded double-extension file (Mark-of-the-Web) - phishing payload $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1036.007</id>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Right-to-left override in filename: extension spoofing -->
+  <rule id="100242" level="14">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">\xe2\x80\xae</field>
+    <description>CRITICAL: right-to-left override character in filename - extension spoofing $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1036.002</id>
+      <id>T1036.007</id>
+    </mitre>
+  </rule>
+
+  <!-- Executable launched from a download or mail-cache path -->
+  <rule id="100243" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(Downloads|Temporary Internet Files|INetCache|Content\.Outlook)\\.*\.(exe|scr|js|vbs|hta|bat|cmd|ps1)$</field>
+    <description>Initial Access: executable launched from a download or mail-cache path - $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1204.002</id>
+      <id>T1036.007</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       PHISHING / EMAIL-BORNE DELIVERY  (T1566)
+       Host-side signals - no Exchange/O365 feed required.
+       ============================================================ -->
+
+  <!-- Mail client spawned a process (attachment executed / link clicked) -->
+  <rule id="100244" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\(outlook|olk|hxoutlook|thunderbird|foxmail|emclient)\.exe$</field>
+    <description>CRITICAL: mail client spawned $(win.eventdata.image) - possible phishing attachment execution</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Process executing from the Outlook attachment cache -->
+  <rule id="100245" level="15">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(Content\.Outlook|INetCache\\Content\.Outlook|Temporary Internet Files\\)</field>
+    <description>CRITICAL: process executed from Outlook attachment cache - $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+      <id>T1036.007</id>
+    </mitre>
+  </rule>
+
+  <!-- Office document spawned a shell or scripting engine (macro phishing) -->
+  <rule id="100246" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\(winword|excel|powerpnt|msaccess|mspub|onenote|visio)\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|regsvr32|certutil|bitsadmin|curl|msiexec|hh)\.exe$</field>
+    <description>CRITICAL: Office document spawned $(win.eventdata.image) - phishing macro execution</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+      <id>T1059.005</id>
+    </mitre>
+  </rule>
+
+  <!-- Macro-enabled Office document delivered to a download/temp path -->
+  <rule id="100247" level="11">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\(Downloads|Temp|INetCache|Content\.Outlook)\\.*\.(docm|xlsm|pptm|xlam|dotm|doc|xls)$</field>
+    <description>Phishing: macro-enabled Office document received - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- HTML smuggling: browser or mail client wrote an archive/executable -->
+  <rule id="100248" level="12">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(chrome|msedge|firefox|iexplore|outlook|brave|opera)\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\.(iso|img|vhd|vhdx|zip|rar|7z|hta|js|vbs|lnk|exe|dll|msi|scr)$</field>
+    <description>Phishing: browser or mail client wrote an executable or archive (possible HTML smuggling) - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1027.006</id>
+    </mitre>
+  </rule>
+
+  <!-- Defender detected an email/web-delivered payload -->
+  <rule id="100249" level="13">
+    <if_group>windows</if_group>
+    <field name="win.system.channel" type="pcre2">(?i)Windows Defender/Operational</field>
+    <field name="win.system.eventID">^1116$|^1117$</field>
+    <field name="win.eventdata.path" type="pcre2">(?i)(webfile:|Content\.Outlook|INetCache|Downloads|Temp)</field>
+    <description>CRITICAL: Defender detected an email or web-delivered payload - $(win.eventdata.name)</description>
+    <mitre>
+      <id>T1566.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Document/script opened from a UNC or web location (lure) -->
+  <rule id="100250" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(\\\\[a-z0-9._-]+\\(netlogon|sysvol|share|public|files)\\|https?://[^\s"]*\.(hta|js|vbs|exe|scr|zip|iso))</field>
+    <description>Phishing: document or script opened from a remote or web location - $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1566.002</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       DEEP AD ATTACK SURFACE
+       Shadow credentials, SID history, ADIDNS, LAPS, machine
+       account quota, AdminSDHolder, trusts, krbtgt.
+       ============================================================ -->
+
+  <!-- Shadow Credentials: msDS-KeyCredentialLink written (Whisker/pyWhisker/Certipy) -->
+  <rule id="100260" level="16">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^msDS-KeyCredentialLink$</field>
+    <field name="win.eventdata.operationType" type="pcre2">(?i)(Value Added|%%14674)</field>
+    <description>CRITICAL: shadow credentials - key credential planted on $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1556</id>
+      <id>T1098.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Shadow Credentials on a privileged or machine account (highest risk) -->
+  <rule id="100261" level="16" frequency="2" timeframe="600">
+    <if_matched_sid>100260</if_matched_sid>
+    <description>CRITICAL: repeated shadow-credential writes - possible mass key-credential abuse</description>
+    <mitre>
+      <id>T1556</id>
+      <id>T1098.001</id>
+    </mitre>
+  </rule>
+
+  <!-- SID History injection - dedicated event (4765 success / 4766 failure) -->
+  <rule id="100262" level="16">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4765$|^4766$</field>
+    <description>CRITICAL: SID history added to $(win.eventdata.targetUserName) by $(win.eventdata.subjectUserName) - privilege escalation via well-known SID</description>
+    <mitre>
+      <id>T1134.005</id>
+    </mitre>
+  </rule>
+
+  <!-- SID History via directory write (5136 sIDHistory attribute) -->
+  <rule id="100263" level="16">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^sIDHistory$</field>
+    <description>CRITICAL: sIDHistory attribute modified on $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1134.005</id>
+    </mitre>
+  </rule>
+
+  <!-- Machine account quota abuse: non-machine principal creates a computer account -->
+  <rule id="100264" level="10">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4741$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">\$$</field>
+    <description>Machine account created by user $(win.eventdata.subjectUserName): $(win.eventdata.targetUserName) - possible MAQ abuse / rogue DC prep</description>
+    <mitre>
+      <id>T1136.002</id>
+      <id>T1207</id>
+    </mitre>
+  </rule>
+
+  <!-- Computer account created by another computer (relay / RBCD prep) -->
+  <rule id="100265" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4741$</field>
+    <field name="win.eventdata.subjectUserName" type="pcre2">\$$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)^(DC01|DC02|DC03)\$</field>
+    <description>Computer account created by machine account $(win.eventdata.subjectUserName) - possible relay or RBCD staging</description>
+    <mitre>
+      <id>T1136.002</id>
+      <id>T1557.001</id>
+    </mitre>
+  </rule>
+
+  <!-- AdminSDHolder modified (persistence template) -->
+  <rule id="100266" level="16">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.objectDN" type="pcre2">(?i)CN=AdminSDHolder,CN=System,</field>
+    <description>CRITICAL: AdminSDHolder modified by $(win.eventdata.subjectUserName) - persistence on all protected accounts</description>
+    <mitre>
+      <id>T1098</id>
+      <id>T1222.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Directory permissions changed on a privileged object (ACL persistence) -->
+  <rule id="100267" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^nTSecurityDescriptor$</field>
+    <field name="win.eventdata.objectDN" type="pcre2">(?i)CN=(Domain Admins|Enterprise Admins|Schema Admins|Administrators|AdminSDHolder|Domain Controllers),</field>
+    <description>CRITICAL: ACL modified on privileged object $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1222.001</id>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <!-- ADIDNS poisoning: DNS record created/modified by a non-DC principal -->
+  <rule id="100268" level="13">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$|^5137$</field>
+    <field name="win.eventdata.objectClass" type="pcre2">(?i)^dnsNode$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)(^DC0[0-9]\$|^SYSTEM$|^DnsAdmins$)</field>
+    <description>CRITICAL: ADIDNS record modified by $(win.eventdata.subjectUserName) - possible DNS poisoning $(win.eventdata.objectDN)</description>
+    <mitre>
+      <id>T1557</id>
+      <id>T1071.004</id>
+    </mitre>
+  </rule>
+
+  <!-- ADIDNS wildcard record (catch-all redirection) -->
+  <rule id="100269" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5137$</field>
+    <field name="win.eventdata.objectClass" type="pcre2">(?i)^dnsNode$</field>
+    <field name="win.eventdata.objectDN" type="pcre2">(?i)DC=\*,CN=MicrosoftDNS</field>
+    <description>CRITICAL: ADIDNS wildcard record created - traffic redirection / credential capture</description>
+    <mitre>
+      <id>T1557</id>
+    </mitre>
+  </rule>
+
+  <!-- LAPS password read (ms-Mcs-AdmPwd legacy / msLAPS-Password Windows LAPS) -->
+  <rule id="100270" level="14">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.properties" type="pcre2">(?i)(ms-Mcs-AdmPwd|msLAPS-Password|msLAPS-EncryptedPassword)</field>
+    <description>CRITICAL: LAPS password read by $(win.eventdata.subjectUserName) on $(win.eventdata.objectName) - local admin credential theft</description>
+    <mitre>
+      <id>T1555</id>
+    </mitre>
+  </rule>
+
+  <!-- Domain trust created or modified -->
+  <rule id="100271" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4706$</field>
+    <description>CRITICAL: new domain trust created: $(win.eventdata.trustPartner) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1484</id>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <!-- Trust removed / modified (anti-forensics or redirection) -->
+  <rule id="100272" level="13">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4707$</field>
+    <description>Domain trust removed: $(win.eventdata.trustPartner) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1484</id>
+    </mitre>
+  </rule>
+
+  <!-- krbtgt password reset - invalidates golden tickets, also attacker prep -->
+  <rule id="100273" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4724$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^krbtgt$</field>
+    <description>CRITICAL: krbtgt password reset by $(win.eventdata.subjectUserName) - golden ticket invalidation or attacker prep</description>
+    <mitre>
+      <id>T1098</id>
+      <id>T1558.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Protected Users group emptied / member removed (defence weakening) -->
+  <rule id="100274" level="13">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4729$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)(Protected Users|Domain Admins|Enterprise Admins|Administrators)</field>
+    <description>Privileged membership removed from $(win.eventdata.targetUserName): $(win.eventdata.memberName) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098</id>
+      <id>T1531</id>
+    </mitre>
+  </rule>
+
+  <!-- Primary group ID changed (well-known-RID escalation without group add) -->
+  <rule id="100275" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^primaryGroupID$</field>
+    <description>CRITICAL: primaryGroupID changed on $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName) - privilege escalation via 512/519</description>
+    <mitre>
+      <id>T1098</id>
+      <id>T1069.002</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       PRINTNIGHTMARE (CVE-2021-34527 / CVE-2021-1675)
+       spoolsv.exe loads printer drivers as SYSTEM without
+       validating the DLL path.
+       ============================================================ -->
+
+  <!-- spoolsv loading a DLL from a UNC path or user-writable location -->
+  <rule id="100280" level="15">
+    <if_group>sysmon_event7</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\spoolsv\.exe$</field>
+    <field name="win.eventdata.imageLoaded" type="pcre2">(?i)(^[\\/]{2}|^[a-z]:[\\/].*[\\/](Users|Temp|ProgramData|AppData)[\\/])</field>
+    <!-- FP guard: Defender's own platform DLLs legitimately load into spoolsv.
+         Observed live: C:\ProgramData\Microsoft\Windows Defender\Platform\
+         4.18.26100.4-0\MpOAV.dll fired this rule at level 15.
+         [\\/]+ handles Wazuh's doubled/quadrupled backslashes. -->
+    <field name="win.eventdata.imageLoaded" negate="yes" type="pcre2">(?i)[\\/]+ProgramData[\\/]+Microsoft[\\/]+Windows Defender[\\/]+</field>
+    <description>CRITICAL: spoolsv loaded a DLL from a remote or user-writable path - possible PrintNightmare</description>
+    <mitre>
+      <id>T1068</id>
+    </mitre>
+  </rule>
+
+  <!-- print driver written into the spooler driver store -->
+  <rule id="100281" level="14">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)[\\/]spool[\\/]+drivers[\\/]</field>
+    <description>Print driver written to the spooler driver store - possible PrintNightmare</description>
+    <mitre>
+      <id>T1068</id>
+    </mitre>
+  </rule>
+<!-- PHASE 5 CANDIDATE RULES -- no group wrapper: these are inserted inside the existing group -->
+  <rule id="100301" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName">^nTSecurityDescriptor$</field>
+    <field name="win.eventdata.objectDN" type="pcre2">(?i)^DC=</field>
+    <description>PHASE5: ACL modified on a domain naming context $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1222.001</id><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="100302" level="14">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^msDS-KeyCredentialLink$</field>
+    <description>PHASE5: shadow credential written on $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1098</id><id>T1556</id></mitre>
+  </rule>
+
+  <rule id="100303" level="13">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^msDS-AllowedToActOnBehalfOfOtherIdentity$</field>
+    <description>PHASE5: RBCD delegation written on $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1098</id><id>T1550.001</id></mitre>
+  </rule>
+
+  <rule id="100304" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.status">^0x0$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">\$$</field>
+    <description>PHASE5: machine account $(win.eventdata.targetUserName) obtained a TGT from $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1558.001</id></mitre>
+  </rule>
+
+  <rule id="100305" level="13">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.status">^0x0$</field>
+    <field name="win.eventdata.preAuthType">^16$</field>
+    <description>PHASE5: PKINIT certificate logon for $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1556.001</id></mitre>
+  </rule>
+</group>

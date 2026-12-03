@@ -1,0 +1,71 @@
+<group name="windows,phase13,">
+
+  <!-- Phase13 anchor: Directory Service channel.
+       DS events do not enter the rule tree via 60000, so a level-0 anchor on
+       if_group windows + the channel field is the pattern that works. -->
+  <rule id="100349" level="0">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Directory Service$</field>
+    <description>Phase13 anchor: Active Directory Domain Service channel</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- 2889: LDAP bind without signing. The event carries a single data field:
+       "clientIp:port, DOMAIN\\user, flags" -->
+  <rule id="100350" level="6">
+    <if_sid>100349</if_sid>
+    <field name="win.system.eventID">^2889$</field>
+    <description>PHASE13: unsigned (no sign/seal) LDAP bind - $(win.eventdata.data)</description>
+    <mitre>
+      <id>T1078</id>
+      <id>T1550</id>
+    </mitre>
+  </rule>
+
+  <!-- Repeated unsigned binds = off-host enumeration rather than a single
+       legacy client. -->
+  <rule id="100351" level="12" frequency="2" timeframe="300">
+    <if_matched_sid>100350</if_matched_sid>
+    <description>PHASE13: repeated unsigned LDAP binds - off-host directory enumeration</description>
+    <mitre>
+      <id>T1087.002</id>
+      <id>T1615</id>
+    </mitre>
+  </rule>
+
+  <!-- 1644: expensive or inefficient LDAP search.
+       PATCHED 2026-12-02. Was level 3, ungated, and fired per-event:
+       measured 15,540 alerts/hour with no attacker present (~78% of all DC
+       custom-alert volume). "Suppress by lowering the level" does NOT work
+       because log_alert_level is 3, so a level-3 alert is still stored.
+
+       Wazuh requires if_matched_sid on any rule using frequency/timeframe, so
+       the gate cannot sit on 100353 itself. It is a level-0 parent that fires
+       only when 200 x 1644 arrive within 300s (set 2026-12-03; was 300), then resets its counter.
+       100353 chains from that, so it emits one alert per genuine burst. -->
+  <rule id="100360" level="0" frequency="200" timeframe="300">
+    <if_matched_sid>100349</if_matched_sid>
+    <field name="win.system.eventID">^1644$</field>
+    <description>PHASE13 gate: LDAP search burst (internal, never alerts)</description>
+  </rule>
+
+  <rule id="100353" level="8">
+    <if_matched_sid>100360</if_matched_sid>
+    <field name="win.system.eventID">^1644$</field>
+    <description>PHASE13: expensive or inefficient LDAP search on the DC</description>
+    <mitre>
+      <id>T1087.002</id>
+      <id>T1615</id>
+    </mitre>
+  </rule>
+
+  <rule id="100354" level="13" frequency="2" timeframe="900">
+    <if_matched_sid>100353</if_matched_sid>
+    <description>PHASE13: LDAP search flood - directory enumeration in progress</description>
+    <mitre>
+      <id>T1087.002</id>
+      <id>T1615</id>
+    </mitre>
+  </rule>
+
+</group>

@@ -1,0 +1,44 @@
+<group name="windows,phase15,">
+
+  <!-- GOLDEN TICKET, detectable half.
+
+       Measured fingerprint of a successful forged-TGT use (Phase 15, 23:12:21):
+         4769  serviceName=KINGSLANDING$  targetUserName=administrator@SEVENKINGDOMS
+         4624  user=administrator  logonType=3  authenticationPackageName=Kerberos
+         and NO 4768 for administrator anywhere in the window.
+
+       The absent 4768 is the real tell, but "no AS-REQ for this user" is a stateful
+       negative that Wazuh XML cannot express. What can be matched is the logon.
+       Volume measured over 3 h: administrator type-3 Kerberos = 13, krbtgt = 0. -->
+
+  <rule id="100394" level="10">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^3$</field>
+    <field name="win.eventdata.authenticationPackageName" type="pcre2">(?i)^kerberos$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^(administrator|krbtgt|admin)$</field>
+    <description>PHASE15: network Kerberos logon by privileged built-in account $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1558.001</id><id>T1078</id></mitre>
+  </rule>
+
+  <!-- A non-machine account obtaining a service ticket for a DC's own machine
+       service. Measured: 20 such 4769 in the whole archive, every one a machine
+       account except the forged-ticket use. -->
+  <rule id="100361" level="11">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.serviceName" type="pcre2">(?i)\$$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^(administrator|krbtgt)@</field>
+    <description>PHASE15: privileged account $(win.eventdata.targetUserName) obtained a service ticket for machine $(win.eventdata.serviceName) - possible forged TGT</description>
+    <mitre><id>T1558.001</id></mitre>
+  </rule>
+
+  <!-- Both signals close together is the golden-ticket pattern.
+       frequency must be >= 2 in Wazuh, so this fires on the 2nd occurrence. -->
+  <rule id="100362" level="14" frequency="2" timeframe="120">
+    <if_matched_sid>100394</if_matched_sid>
+    <description>PHASE15: CRITICAL repeated privileged network Kerberos logons - forged ticket in active use</description>
+    <mitre><id>T1558.001</id><id>T1078</id></mitre>
+  </rule>
+
+</group>

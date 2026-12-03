@@ -1,0 +1,62 @@
+<group name="windows,phase15b,">
+
+  <!-- SLOW PASSWORD SPRAY - corrected.
+
+       ROOT CAUSE of the earlier failures: 4776 and 4771 DO match rules, but the
+       existing 100161 and 100160 sit at LEVEL 0. Wazuh does not record level-0
+       rule ids in archives.json (measured: 0 of 838,452 entries), so a level-0
+       match is indistinguishable from "no match" in the archive. Those rules were
+       shadowing every sibling I wrote.
+
+       Proof (probe 100970 vs 100972, both matching a 4776 with 0xc000006a):
+         child of 100161  -> FIRED x5
+         sibling via decoded_as -> silent
+
+       So the correct parent is the existing rule, used as a PARENT not a sibling. -->
+
+  <rule id="100371" level="5">
+    <if_sid>100161</if_sid>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0xc000006a$</field>
+    <group>p15b_authfail,</group>
+    <description>PHASE15B: NTLM validation failed - bad password for $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <rule id="100372" level="6">
+    <if_sid>100161</if_sid>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0xc0000064$</field>
+    <group>p15b_authfail,</group>
+    <description>PHASE15B: NTLM validation for a non-existent account $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1110.001</id><id>T1087.002</id></mitre>
+  </rule>
+
+  <!-- 4771: same trick, child of 100160. -->
+  <rule id="100370" level="5">
+    <if_sid>100160</if_sid>
+    <field name="win.eventdata.status" type="pcre2">(?i)^(0x18|0xe|0x12|0x17)$</field>
+    <group>p15b_authfail,</group>
+    <description>PHASE15B: Kerberos pre-auth failed - bad password for $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <rule id="100375" level="5">
+    <if_sid>60122</if_sid>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0xc000006d$</field>
+    <group>p15b_authfail,</group>
+    <description>PHASE15B: logon failure - bad username or password for $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <rule id="100373" level="12" frequency="5" timeframe="600">
+    <if_matched_group>p15b_authfail</if_matched_group>
+    <description>PHASE15B: slow password spray - 5 authentication failures in 10 minutes</description>
+    <mitre><id>T1110.003</id></mitre>
+  </rule>
+
+  <rule id="100374" level="13" frequency="10" timeframe="3600">
+    <if_matched_group>p15b_authfail</if_matched_group>
+    <description>PHASE15B: sustained low-and-slow password spray - 10 failures in 1 hour</description>
+    <mitre><id>T1110.003</id></mitre>
+  </rule>
+
+</group>

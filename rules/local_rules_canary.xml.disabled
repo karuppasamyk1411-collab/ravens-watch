@@ -1,0 +1,16 @@
+<!--
+  Canary rule for active-response validation.
+  100499 is a deliberate, harmless trigger used to prove the AR path fires
+  end-to-end. It matches a Sysmon EID1 whose image ends in canary-ar.exe,
+  which nothing in the estate runs.
+-->
+<group name="windows,hardening,canary,">
+  <rule id="100499" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\+?canary-ar\.exe$</field>
+    <description>CANARY: active-response path test</description>
+    <mitre>
+      <id>T1562.006</id>
+    </mitre>
+  </rule>
+</group>

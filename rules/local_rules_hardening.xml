@@ -1,0 +1,164 @@
+<!--
+  Correction-driven hardening + coverage for measured gaps (docs 47 / 47b-47d).
+
+  IDs 100400-100413. Max previously-used custom id = 100393.
+
+  TESTED AT RUNTIME (real events on KINGSLANDING), not just validated:
+    FIRED  100405, 100407, 100408, 100409, 100410, 100411, 100413, 100401
+    UNTESTED 100400 (would need clearing the Security log), 100402, 100403
+
+  REMOVED 100412 (in-process ntdll patch). Sysmon EID10 targetImage is a
+  PROCESS image, never a DLL - 0 hits in 7 days for ntdll/kernel32/kernelbase.
+  Userland ETW patching therefore leaves no Sysmon residue. Accepted gap.
+
+  ON 92200: shipped pattern tested against 401 real archive values, matches 148.
+  It works. An earlier claim that it could never fire was wrong.
+-->
+<group name="windows,hardening,detection_gap,">
+
+  <!-- ================================================================
+       1. LOG CLEARING - raise from level 5 to actionable
+       ================================================================ -->
+
+  <rule id="100400" level="13">
+    <if_sid>63103</if_sid>
+    <description>CRITICAL: Security (audit) log cleared - anti-forensics, T1070.001</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+    <group>log_clearing,anti_forensics,</group>
+  </rule>
+
+  <rule id="100401" level="11">
+    <if_sid>63104</if_sid>
+    <description>Windows event log cleared - anti-forensics, T1070.001</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+    <group>log_clearing,anti_forensics,</group>
+  </rule>
+
+  <rule id="100402" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^1100$</field>
+    <description>Event logging service shut down - logging disabled</description>
+    <mitre>
+      <id>T1562.002</id>
+    </mitre>
+    <group>log_clearing,</group>
+  </rule>
+
+  <rule id="100403" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^1104$</field>
+    <description>Event log is full - security events may no longer be recorded</description>
+    <mitre>
+      <id>T1562.002</id>
+    </mitre>
+    <group>log_clearing,</group>
+  </rule>
+
+  <!-- ================================================================
+       2. ETW / LOGGING TAMPERING TOOLS
+       ================================================================ -->
+
+  <!-- Real commandLine: "logman.exe" stop EventLog-Security -ets
+       (ends with -ets, no trailing space - the original \s broke it) -->
+  <rule id="100404" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)logman(\.exe)?"?.*\b(stop|delete)\b.*-ets</field>
+    <description>ETW session stopped or deleted via logman - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1562.006</id>
+    </mitre>
+    <group>defense_evasion,etw_tampering,</group>
+  </rule>
+
+  <!-- Enumerating trace sessions is the recon step that precedes tampering. -->
+  <rule id="100413" level="8">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)logman(\.exe)?"?.*\bquery\b.*-ets</field>
+    <description>ETW trace sessions enumerated via logman - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1562.006</id>
+      <id>T1518</id>
+    </mitre>
+    <group>discovery,etw_tampering,</group>
+  </rule>
+
+  <rule id="100405" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)wevtutil(\.exe)?.*\bsl\b.*(/e:false|/e:0)</field>
+    <description>CRITICAL: event channel disabled via wevtutil - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1562.006</id>
+    </mitre>
+    <group>defense_evasion,etw_tampering,</group>
+  </rule>
+
+  <rule id="100406" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)wevtutil(\.exe)?.*\bcl\b</field>
+    <description>Log cleared via wevtutil - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+    <group>log_clearing,</group>
+  </rule>
+
+  <rule id="100407" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)auditpol(\.exe)?.*/get</field>
+    <description>Audit policy enumerated via auditpol - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1562.002</id>
+      <id>T1518</id>
+    </mitre>
+    <group>discovery,</group>
+  </rule>
+
+  <!-- Autologger Start -> 0 disables a provider persistently across reboot.
+       Confirmed firing on the real write produced by wevtutil /e:false. -->
+  <rule id="100408" level="13">
+    <if_group>sysmon_event_13</if_group>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\+?WMI\\+Autologger\\+[^\\]+</field>
+    <field name="win.eventdata.details" type="pcre2">(?i)^DWORD \(0x00000000\)$</field>
+    <description>ETW autologger disabled (Start=0) - $(win.eventdata.targetObject)</description>
+    <mitre>
+      <id>T1562.006</id>
+    </mitre>
+    <group>defense_evasion,etw_tampering,</group>
+  </rule>
+
+  <!-- ================================================================
+       3. WMI EVENT SUBSCRIPTION PERSISTENCE (T1546.003)
+       ================================================================ -->
+
+  <rule id="100409" level="13">
+    <if_group>sysmon_event_19</if_group>
+    <description>WMI event filter registered - possible fileless persistence</description>
+    <mitre>
+      <id>T1546.003</id>
+    </mitre>
+    <group>persistence,wmi_persistence,</group>
+  </rule>
+
+  <rule id="100410" level="13">
+    <if_group>sysmon_event_20</if_group>
+    <description>WMI event consumer registered - possible fileless persistence</description>
+    <mitre>
+      <id>T1546.003</id>
+    </mitre>
+    <group>persistence,wmi_persistence,</group>
+  </rule>
+
+  <rule id="100411" level="15">
+    <if_group>sysmon_event_21</if_group>
+    <description>CRITICAL: WMI filter-to-consumer binding created - active fileless persistence</description>
+    <mitre>
+      <id>T1546.003</id>
+    </mitre>
+    <group>persistence,wmi_persistence,</group>
+  </rule>
+
+</group>

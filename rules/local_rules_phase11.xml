@@ -1,0 +1,24 @@
+<group name="windows,phase11,">
+
+  <!-- NOTE: a single userCertificate write emits one 5136 PER BYTE
+       (measured: 12 bytes -> 12 events). Suppressing that properly needs
+       frequency + if_matched_sid, which Wazuh validates only at reload.
+       Kept as a plain high-severity rule for now; the volume caveat is
+       documented in the phase report. -->
+  <rule id="100320" level="13" frequency="3" timeframe="120">
+    <if_group>windows</if_group>
+    <if_matched_sid>100120</if_matched_sid>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^userCertificate$</field>
+    <description>PHASE11: certificate material written to a directory object $(win.eventdata.objectDN)</description>
+    <mitre><id>T1649</id></mitre>
+  </rule>
+
+  <rule id="100321" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">(?i)^(cACertificate|crossCertificatePair)$</field>
+    <description>PHASE11: CRITICAL CA certificate material modified on $(win.eventdata.objectDN)</description>
+    <mitre><id>T1649</id></mitre>
+  </rule>
+
+</group>

@@ -1,0 +1,99 @@
+<!--
+  Illegitimate-install-location detections (detvalid ev13 / ev14).
+
+  IMPORTANT - escaping:
+  The archive stores targetFilename with DOUBLE backslashes
+  ("C:\\Users\\vagrant\\...\\Startup\\x.lnk" - 20 backslashes for 10 path
+  separators). The shipped 92200 pattern (?i)[c-z]:\\(Windows\\Temp|Users)...
+  matches ONE backslash, so it can never fire on these events at all - a far
+  bigger gap than the nesting-depth issue first suspected.
+
+  Every pattern below is therefore escape-agnostic: it matches path SEGMENTS
+  with flexible separators (\\+) rather than an exact backslash count.
+-->
+<group name="windows,ad_attack,detvalid,">
+
+  <!-- ============ .lnk written into any Startup folder ============ -->
+  <rule id="100381" level="12">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)Start Menu\\+Programs\\+Startup\\+[^\\]+\.lnk$</field>
+    <description>Persistence: shortcut written to a Startup folder - $(win.eventdata.targetFilename) by $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1547.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Planted by an interpreter rather than dropped by an installer. -->
+  <rule id="100382" level="14">
+    <if_sid>100381</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\+?(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|bitsadmin)\.exe$</field>
+    <description>CRITICAL: interpreter $(win.eventdata.image) planted a Startup shortcut - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1547.001</id>
+      <id>T1059</id>
+    </mitre>
+  </rule>
+
+  <!-- The shortcut is executed. Windows resolves a .lnk transparently, so the
+       launched image is the target - usually an interpreter. -->
+  <rule id="100383" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)Start Menu\\+Programs\\+Startup\\+[^\\]+\.lnk</field>
+    <description>CRITICAL: executable launched via a Startup shortcut - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1547.001</id>
+      <id>T1204.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Broader net: anything written under the per-user Startup folder. -->
+  <rule id="100384" level="13">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)Microsoft\\+Windows\\+Start Menu\\+Programs\\+Startup\\+</field>
+    <description>File written into the per-user Startup folder - $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+  </rule>
+
+  <!-- ============ binary in a trusted vendor update path ============ -->
+  <rule id="100385" level="13">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\+?(Microsoft\\+EdgeUpdate|Microsoft\\+OneDrive|Microsoft\\+Teams|Google\\+Update|Adobe\\+ARM|Dropbox\\+Update|Zoom\\+bin|slack|Spotify|WebEx|NVIDIA Corporation)\\+[^\\]+\.(exe|dll)$</field>
+    <description>Executable written into a trusted vendor update path - $(win.eventdata.targetFilename) by $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1036.005</id>
+      <id>T1574.002</id>
+    </mitre>
+  </rule>
+
+  <!-- signatureStatus is populated on every Sysmon EID1 here (10k/10k docs),
+       so "anything but Valid" is a real signal. -->
+  <rule id="100386" level="15">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\+?(Microsoft\\+EdgeUpdate|Microsoft\\+OneDrive|Microsoft\\+Teams|Google\\+Update|Adobe\\+ARM|Dropbox\\+Update|Zoom\\+bin|slack|Spotify|WebEx|NVIDIA Corporation)\\+[^\\]+\.exe$</field>
+    <field name="win.eventdata.signatureStatus" type="pcre2">^(?!Valid$).*$</field>
+    <description>CRITICAL: unsigned binary executed from a trusted vendor path - $(win.eventdata.image) signature=$(win.eventdata.signatureStatus)</description>
+    <mitre>
+      <id>T1036.005</id>
+      <id>T1553.002</id>
+    </mitre>
+  </rule>
+
+  <!-- A signed interpreter executing out of a vendor folder: the
+       "copy cmd.exe to a trusted name" masquerade. The signature is VALID,
+       which is exactly why a signature check alone cannot catch it - the
+       OriginalFileName gives it away. -->
+  <rule id="100387" level="15">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\+?(Microsoft\\+EdgeUpdate|Microsoft\\+OneDrive|Microsoft\\+Teams|Google\\+Update|Adobe\\+ARM|Dropbox\\+Update|Zoom\\+bin|slack|Spotify|WebEx|NVIDIA Corporation)\\+[^\\]+\.exe$</field>
+    <field name="win.eventdata.originalFileName" type="pcre2">(?i)^(cmd|powershell|pwsh|conhost|rundll32|wscript|cscript|mshta|notepad)\.exe$</field>
+    <description>CRITICAL: interpreter masquerading in a trusted vendor path - $(win.eventdata.image) is really $(win.eventdata.originalFileName)</description>
+    <mitre>
+      <id>T1036.005</id>
+      <id>T1218</id>
+    </mitre>
+  </rule>
+
+</group>
