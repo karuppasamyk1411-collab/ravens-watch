@@ -1,14 +1,97 @@
+# ---------------------------------------------------------------- secrets ----
+# Never commit real credentials, keys, tokens or environment files.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+credentials*
+*wazuh_index_cred*
+*api*token*
+auth.json
+.htpasswd
+
+# ---------------------------------------------------------------- python -----
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*$py.class
 .Python
 *.egg-info/
+.eggs/
 dist/
 build/
-.env
-.venv
-*.log
+develop-eggs/
+.installed.cfg
+MANIFEST
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.venv/
+venv/
+env/
+ENV/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ------------------------------------------------------------ eval output ----
+# Scorer artefacts - regenerate with wazuh_eval.py; never commit.
 results.csv
 results.json
+results-*.csv
+results-*.json
+*.out.csv
+campaign_alerts.json
+campaign_nol353.json
+scorecard*.txt
+scorecard*.md
+
+# ------------------------------------------------------- windows / editors ----
+# A stray `> nul` redirect in PowerShell creates a real file named `nul`.
 nul
+NUL
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.suo
+*.user
+
+# ------------------------------------------------------------ logs / tmp -----
+*.log
+*.log.*
+logs/
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+*.bak-*
+*.orig
+*.rej
+*.redact
+*.dump
+core
+core.*
+
+# ----------------------------------------------------- os / vcs artefacts ----
+*.pid
+*.seed
+*.pid.lock
+.cache/
