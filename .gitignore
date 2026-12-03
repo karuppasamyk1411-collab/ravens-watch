@@ -45,13 +45,16 @@ pip-delete-this-directory.txt
 
 # ------------------------------------------------------------ eval output ----
 # Scorer artefacts - regenerate with wazuh_eval.py; never commit.
+# Multi-GB index dumps and their filtered variants.
 results.csv
 results.json
 results-*.csv
 results-*.json
 *.out.csv
-campaign_alerts.json
-campaign_nol353.json
+campaign_*.json
+campaign_*.jsonl
+campaign_*.ndjson
+*_alerts.json
 scorecard*.txt
 scorecard*.md
 
@@ -86,6 +89,8 @@ temp/
 *.orig
 *.rej
 *.redact
+*.tmpcred
+*.tmp3c
 *.dump
 core
 core.*
