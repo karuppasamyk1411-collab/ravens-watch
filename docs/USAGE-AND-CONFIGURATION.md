@@ -258,9 +258,17 @@ This is how you answer *"did the host even generate the event?"*
 
 The manager API uses JWT. Get a token:
 
+Export the credentials you set in 1.2.2 first, so no password is written into
+shell history or into this document:
+
 ```bash
+# set once per session — read from your secrets store, or type at the prompt
+export WAZUH_API_USER=wazuh
+read -rsp 'Wazuh API password: ' WAZUH_API_PASS; echo
+
 TOKEN=$(curl -sk -X POST 'https://localhost:55000/security/user/authenticate?raw=true' \
-  -u wazuh:'API_PASSWORD_NOT_RECORDED')
+  -u "$WAZUH_API_USER:$WAZUH_API_PASS")
+unset WAZUH_API_PASS
 ```
 
 Then use it:
@@ -828,7 +836,7 @@ In the dashboard, Discover → **Share → CSV Reports** does the same thing int
 | `/var/ossec/logs/ossec.log` | manager log |
 | `/etc/wazuh-indexer/jvm.options` | indexer heap |
 | `/etc/filebeat/filebeat.yml` | shipping config |
-| `/root/.wazuh_index_cred` | indexer credentials (admin:admin) |
+| `/root/.wazuh_index_cred` | indexer credentials, root-only (see Appendix C) |
 | `/etc/wazuh-dashboard/opensearch_dashboards.yml` | dashboard config |
 
 # APPENDIX B — INDEX TEMPLATES
@@ -844,11 +852,22 @@ In the dashboard, Discover → **Share → CSV Reports** does the same thing int
 
 # APPENDIX C — CREDENTIALS
 
-| Service | User | Used by |
-|---|---|---|
-| Dashboard | `admin` | you, in the browser |
-| Indexer | `admin` | Filebeat, scripts via `/root/.wazuh_index_cred` |
-| Manager API | `wazuh`, `wazuh-wui` | API calls |
+No passwords are stored in this repository. Each one is set during deployment;
+see `ENGAGEMENT-DOCUMENTATION.md` §1.2 for the exact commands.
+
+| Service | User | Used by | How to set / rotate |
+|---|---|---|---|
+| Dashboard | `admin` | you, in the browser | §1.2.1 (indexer user DB) |
+| Indexer | `admin` | Filebeat, scripts via `/root/.wazuh_index_cred` | §1.2.1 |
+| Manager API | `wazuh`, `wazuh-wui` | API calls | §1.2.2 (`wazuh-passwords-tool.sh`) |
+
+**Handling rules**
+
+- Keep `/root/.wazuh_index_cred` at mode `600`, owned by root.
+- Never commit credentials, `.env` files, keystores or certificates. `.gitignore`
+  already blocks `.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx` and `*wazuh_index_cred*`.
+- Prefer environment variables or a secrets manager over literals in scripts.
+- Rotate after any suspected exposure — a private repository is still a copy.
 
 Cert material lives under `/etc/wazuh-indexer/certs/`,
 `/etc/filebeat/certs/`, `/etc/wazuh-dashboard/certs/`.
