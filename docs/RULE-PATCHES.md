@@ -934,3 +934,129 @@ distinguished "config filter" from "telemetry outage".
 2. **`%`-formatting does not survive this shell.** Two edits silently no-opped because
    `"...%s" % path` reached the remote host literally as `%s`. All subsequent remote edits
    use base64 full-content writes or line-index insertion, never string-format templates.
+
+
+---
+
+## Patch batch 3c — 100131 restored, 5140 chain proven end-to-end (2026-12-03)
+
+### 3c.1 A live detection had silently vanished
+
+The rule that was about to be written already existed — and was absent from the live file.
+
+```xml
+<rule id="100131" level="8">
+  <if_group>windows_security</if_group>
+  <field name="win.system.eventID">^5140$|^5145$</field>
+  <field name="win.eventdata.shareName" type="pcre2">(?i)SYSVOL|NETLOGON</field>
+  <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">\$$</field>
+  <description>Sensitive share accessed: $(win.eventdata.shareName) by $(win.eventdata.subjectUserName)</description>
+  <mitre><id>T1039</id></mitre>
+</rule>
+```
+
+Presence by backup pins the deletion window:
+
+| Backup | Has 100131? |
+|---|---|
+| `local_rules.xml.bak-100106-20261202T160343` | **yes** |
+| `local_rules.xml.bak-100148-20261203T010829` (mine) | **no** |
+| `local_rules.xml.bak-196-20261128-220423` | yes |
+| `local_rules.xml.bak-verif-20261128-220059` | yes |
+| `local_rules.xml.pre100106` | yes |
+
+So `100131` disappeared between **16:03 on 12-02** (after the `100106` AES-Kerberoast
+insertion) and **01:08 on 12-03**. It had fired **196 times** historically, including
+16 times on 2026-12-02 — a live detection regression, not dead config.
+
+**Explicitly not my edit.** The 100148 rewrite was verified non-destructive before any
+restore: `126 rules` before, `126 rules` after, 1,454 -> 1,460 lines (only the 7 added
+lines). Checking first was correct — a full-file rewrite had already failed silently twice
+in this session.
+
+### 3c.2 Restored and proven firing
+
+Inserted at its original position (before `100103`): **126 -> 127 rules**, 1,460 -> 1,476
+lines, `wazuh-analysisd -t` `EXIT=0`.
+
+End-to-end proof, generated rather than inferred:
+
+```
+02:39:28  accessed \\192.168.56.10\SYSVOL  as sevenkingdoms\vagrant
+02:39:28  accessed \\192.168.56.10\NETLOGON as sevenkingdoms\vagrant
+02:39:32  new local 5140/5145 on the DC: 20
+
+02:39:45  100131  share=\\*\NETLOGON  subj=vagrant
+02:39:46  100131  share=\\*\NETLOGON  subj=vagrant     (12 alerts in 10 min)
+kingslanding 5140 still flowing: 6 in 10 min
+```
+
+Agent reads 5140 -> manager decodes -> `100131` fires on the non-machine subject -> alert
+in the index. Demonstrated, not assumed.
+
+### 3c.3 Corrections to earlier claims in this document
+
+| Earlier claim | Measured reality |
+|---|---|
+| "kingslanding produces zero 5140 events, ever" | **1,941,879** 5140 alerts from kingslanding; 1.97M total |
+| "5140 is a `[NO-RULE]` gap" | **`100131` covered it**; stock `67017` (level 3) always did |
+| "no 5140 alerts in the alerts index" | **1,974,001** in the alerts index alone |
+| "100131 was never broken" | True as a rule — but it was **absent from the live file** |
+
+Daily 5140 alert volume dates the agent exclusion to ~2026-11-20:
+
+```
+2026-11-17    239,572
+2026-11-18  1,148,976
+2026-11-19    554,508
+2026-11-20     10,635   <- exclusion introduced
+...            ~700-2,300/day through 2026-12-03
+```
+
+### 3c.4 Rule-set growth and the node warning
+
+```
+Total rules enabled before restore : 48,106,887
+Total rules enabled after  restore : 49,343,879   (+1,236,992)
+
+WARNING: rule tree exceeded the 25% warning threshold while adding rule '100620'
+Ruleset loading aborted: 0
+```
+
+Warning, not failure. Headroom to the 40% hard limit remains ample, but the margin narrowed
+with every rule added this session — `wazuh-analysisd -t` before each restart is now
+mandatory rather than advisable.
+
+### 3c.5 Coverage after this batch
+
+| Rule | Level | Covers | Proof |
+|---|---|---|---|
+| `100131` | 8 | 5140/5145 SYSVOL/NETLOGON by non-machine account | **fired 12x, live** |
+| `100560` | 15 | 5059 CA key op, non-service principal | 0/36 FP, untested by attack |
+| `100561` | 12 | 5058 key operation | 0/36 FP |
+| `100562` | 12 | 5061 crypto operation | 0/36 FP |
+| `100563` | 14 | 5136 on any Public Key Services DN | untested — 0 events touch CA DNs |
+| `100564` | 15 | 5136 `nTSecurityDescriptor` on a CA DN (ESC7) | untested |
+| `67017` | 3 | every 5140 (stock) | 1.97M alerts — noise floor |
+
+### 3c.6 WORKFLOW NOTE — the documents moved
+
+`ATTACK-COMMAND-MATRIX.md`, `ENGAGEMENT-DOCUMENTATION.md` and `RULE-PATCHES.md` now live in
+**`wazuh-eval\docs\`**, and the rules live in `wazuh-eval\rules\`. They were moved at
+02:41 on 2026-12-03, after batch 3b was written.
+
+A batch-3c write to the old root path failed with `FileNotFoundError`. That was diagnosed as
+"the file was destroyed" and reported as such. It was not destroyed — it had moved. **Read
+the actual directory listing before concluding a file is lost.**
+
+Safe-append pattern used here, and the one to use from now on: write to `<file>.tmp`, then
+`os.replace()` onto the target. Never `open(path,"w")` on a document directly — that
+truncates at open, before the write that might fail.
+
+### 3c.7 Still open
+
+- **Re-run the eval.** New coverage that did not exist for the original matrix
+  (TP 25 / FN 5 / recall 83.3%): `100131` live, `100560-100564` ADCS/ESC7, `100148` de-noised
+  by 99.91%, `100394` phase15 revived, `100620` prefix fixed.
+- **`100353` live firing** — still unobserved; needs an enumeration tool at scale.
+- **Tennis: `ATTACK-COMMAND-MATRIX.md`** needs the §28/§29 pass for these corrections.
