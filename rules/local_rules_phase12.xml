@@ -1,0 +1,57 @@
+<group name="windows,phase12,">
+
+  <!-- Username enumeration. Corrections learned from probe rules 100993/994/995/996:
+       1) if_matched_sid must point at the CUSTOM child (100341), not built-in 60104
+          -- 100341 shadows 60104 so 60104 never becomes the fired rule.
+       2) no same_field / same_source_ip: Wazuh's srcip is empty for these events.
+       3) no ignore= attribute: measured to silently disable a frequency rule.
+       4) 100341 MUST be defined BEFORE 100340 -- forward if_matched_sid references
+          resolve to nothing at load time. -->
+  <rule id="100341" level="3">
+    <if_sid>60104</if_sid>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0x6$</field>
+    <description>PHASE12: AS-REQ for a non-existent principal $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1087.002</id>
+    </mitre>
+  </rule>
+
+  <rule id="100340" level="10" frequency="2" timeframe="600">
+    <if_matched_sid>100341</if_matched_sid>
+    <description>PHASE12: username enumeration - repeated AS-REQ for non-existent principals</description>
+    <mitre>
+      <id>T1087.002</id>
+    </mitre>
+  </rule>
+
+  <rule id="100342" level="5">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4771$</field>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0x18$</field>
+    <description>PHASE12: Kerberos pre-auth failed, bad password for $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <rule id="100343" level="6">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4771$</field>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0x(e|12|17)$</field>
+    <description>PHASE12: Kerberos pre-auth failed, account state error $(win.eventdata.status) for $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1110.001</id><id>T1078</id></mitre>
+  </rule>
+
+  <!-- AES kerberoast is ALREADY covered by 100104, which keys on serviceName not
+       being a machine account or krbtgt, regardless of encryption type. Verified
+       on a live AES-only account: 100104 fired at level 10 for etype 0x12.
+       100344 is kept only for the krbtgt case, which 100104 excludes. -->
+  <rule id="100344" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType" type="pcre2">(?i)^0x12$</field>
+    <field name="win.eventdata.serviceName" type="pcre2">(?i)^krbtgt$</field>
+    <description>PHASE12: AES service ticket for krbtgt - possible ticket-forgery prep by $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1558.003</id></mitre>
+  </rule>
+
+</group>

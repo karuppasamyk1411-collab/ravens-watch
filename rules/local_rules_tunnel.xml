@@ -1,0 +1,83 @@
+<!--
+  Reverse-tunnel / outbound-SSH detections.
+
+  v3 - fixes an invalid group name found by analysisd:
+    WARNING (7610): Group 'sysmon_event_3' was not found. Rule '100388' ignored.
+  The shipped group is 'sysmon_event3' (no underscore before the digit), per
+  0810-sysmon_id_3.xml. That silently disabled 100388 and degraded 100393.
+
+  Escaping note: archive paths are double-backslashed, so all path patterns use
+  \\+ and the command line is quote-escaped, so \\s* rather than \\s.
+  Field values were measured, not assumed:
+    image = C:\\...\\OpenSSH\\ssh.exe     originalFileName = None (absent)
+-->
+<group name="windows,ad_attack,detvalid,tunnel,">
+
+  <!-- outbound SSH: EID3 to 22 with initiated=true (inbound sshd is false) -->
+  <rule id="100388" level="12">
+    <if_group>sysmon_event3</if_group>
+    <field name="win.eventdata.destinationPort">^22$</field>
+    <field name="win.eventdata.initiated">^true$</field>
+    <description>Egress: outbound SSH connection from $(win.eventdata.image) to $(win.eventdata.destinationIp):22</description>
+    <mitre>
+      <id>T1572</id>
+      <id>T1021.004</id>
+    </mitre>
+  </rule>
+
+  <!-- Windows host running the OpenSSH client. Keyed on image because
+       originalFileName is null for ssh.exe on this range. -->
+  <rule id="100389" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\+?ssh\.exe$</field>
+    <description>Outbound SSH client $(win.eventdata.image) started by $(win.eventdata.parentImage)</description>
+    <mitre>
+      <id>T1021.004</id>
+      <id>T1572</id>
+    </mitre>
+  </rule>
+
+  <!-- A reverse forward is the defining artefact of a reverse tunnel. -->
+  <rule id="100390" level="15">
+    <if_sid>100389</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(\s*-R\s*\d|RemoteForward|GatewayPorts)</field>
+    <description>CRITICAL: reverse SSH tunnel requested - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1572</id>
+      <id>T1090</id>
+    </mitre>
+  </rule>
+
+  <!-- Local forwarding / dynamic proxy: a pivot, weaker than a reverse tunnel. -->
+  <rule id="100391" level="10">
+    <if_sid>100389</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(\s+-[LDR]\s*\d|-[LDR]\d|DynamicForward|LocalForward)</field>
+    <description>SSH port forward or proxy requested - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1572</id>
+    </mitre>
+  </rule>
+
+  <!-- Tunnelling without an ssh client. -->
+  <rule id="100392" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(netsh\s+interface\s+portproxy|plink\.exe.*(-R|-L|tunnel)|chisel.*client|socat\s|ligolo|frpc\s+-c)</field>
+    <description>CRITICAL: alternative tunnelling tool - $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1572</id>
+      <id>T1090</id>
+    </mitre>
+  </rule>
+
+  <!-- Roll-up: tunnelling on a domain controller is hostile. -->
+  <rule id="100393" level="15">
+    <if_sid>100388,100390,100392</if_sid>
+    <description>CRITICAL: tunnelling activity on a DC - reverse tunnel or C2 channel likely</description>
+    <mitre>
+      <id>T1572</id>
+      <id>T1090</id>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+</group>

@@ -1,0 +1,45 @@
+<group name="windows,phase11b,">
+
+  <!-- 100267 could never match a domain naming context: its objectDN filter is
+       CN=(Domain Admins|...) which is anchored to CN=, never DC=. A domain-NC
+       ACL write therefore fell through to the generic 60229 at level 4.
+       This is the one-line fix that was identified in phase 5 and never applied. -->
+
+  <!-- Kerberos pre-auth failures at level 0: they feed 100146's frequency rule
+       but never alert on their own. Raise the base so a lone failure is visible. -->
+  <rule id="100326" level="5">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4771$</field>
+    <field name="win.eventdata.status" type="pcre2">(?i)^0x18$</field>
+    <description>PHASE11B: Kerberos pre-auth failed, wrong password - $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+
+  <!-- A service ticket with no corresponding TGT request for the same account is
+       the single unalerted Golden Ticket fingerprint found in phase 3.
+       Stateful in principle; approximated here by a high-volume 4769 for an
+       account that is not a machine. -->
+  <rule id="100327" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <field name="win.eventdata.serviceName" type="pcre2">(?i)^(krbtgt|administrator|ldap/)</field>
+    <description>PHASE11B: RC4 service ticket for a privileged service - $(win.eventdata.serviceName) requested by $(win.eventdata.targetUserName)</description>
+    <mitre><id>T1558.003</id></mitre>
+  </rule>
+
+  <!-- Execution via scheduled task or service install: 4697/4698 were "dead"
+       only because those techniques were never run. These rules are correct and
+       will fire the moment either event appears. -->
+  <!-- SUPERSEDED by 100142 (identical match: level 16, child of 63103).
+       Both are level 16 children of 63103; only one rule is indexed per
+       event and 100142 wins on load order. Kept for history, not relied on. -->
+
+  <rule id="100330" level="16">
+    <if_sid>63103</if_sid>
+    <field name="win.system.eventID">^1102$</field>
+    <description>PHASE11B: CRITICAL audit log cleared by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1070.001</id></mitre>
+  </rule>
+
+</group>

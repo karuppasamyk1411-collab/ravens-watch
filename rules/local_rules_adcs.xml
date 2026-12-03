@@ -1,0 +1,58 @@
+<group name="windows,soc,adcs">
+
+  <!-- PHASE28 / FIX 1 - CA private key theft (T1552.004).
+       Measured corpus 2026-12-03: 36 events across 5058/5059/5061, every subject is
+       LOCAL SERVICE, sql_svc, or a machine account (name ending '$'). A non-service
+       principal performing a key operation has never occurred here. -->
+
+  <rule id="100560" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID" type="pcre2">^5059$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)^(.*\$|SYSTEM|LOCAL SERVICE|NETWORK SERVICE|NT AUTHORITY|sql_svc)$</field>
+    <description>CRITICAL: ADCS key file operation by non-service principal $(win.eventdata.subjectUserName) on "$(win.eventdata.keyName)" - CA private key theft</description>
+    <mitre><id>T1552.004</id></mitre>
+  </rule>
+
+  <rule id="100561" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID" type="pcre2">^5058$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)^(.*\$|SYSTEM|LOCAL SERVICE|NETWORK SERVICE|NT AUTHORITY|sql_svc)$</field>
+    <description>ADCS key operation by non-service principal $(win.eventdata.subjectUserName) on "$(win.eventdata.keyName)"</description>
+    <mitre><id>T1552.004</id></mitre>
+  </rule>
+
+  <rule id="100562" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID" type="pcre2">^5061$</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)^(.*\$|SYSTEM|LOCAL SERVICE|NETWORK SERVICE|NT AUTHORITY|sql_svc)$</field>
+    <description>ADCS cryptographic operation by non-service principal $(win.eventdata.subjectUserName) on "$(win.eventdata.keyName)"</description>
+    <mitre><id>T1552.004</id></mitre>
+  </rule>
+
+  <!-- PHASE28 / ESC7 - CA officer & manager rights abuse (T1649 / T1098).
+       ESC7 = granting oneself ManageCA / ManageCertificates on the CA object, which is an
+       nTSecurityDescriptor write on a Public Key Services DN.
+       Measured 2026-12-03: 92 x 5136 events exist and ZERO touch any Public Key Services
+       container, so this path has never been exercised here. Regex validated against the
+       real DNs observed on this DC:
+         CN=SEVENKINGDOMS-CA,CN=Certification Authorities,CN=Public Key Services,...
+         CN=User,CN=Certificate Templates,CN=Public Key Services,... -->
+
+  <rule id="100563" level="14">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID" type="pcre2">^5136$</field>
+    <field name="win.eventdata.objectDN" type="pcre2">(?i)CN=(Certification Authorities|Public Key Services|Enrollment Services|Certificate Templates)</field>
+    <description>CRITICAL: ADCS configuration object modified - $(win.eventdata.objectDN) attr=$(win.eventdata.attributeLDAPDisplayName) by $(win.eventdata.subjectUserName) - possible ESC4/ESC7</description>
+    <mitre><id>T1649</id><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="100564" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID" type="pcre2">^5136$</field>
+    <field name="win.eventdata.attributeLDAPDisplayName" type="pcre2">^nTSecurityDescriptor$</field>
+    <field name="win.eventdata.objectDN" type="pcre2">(?i)CN=(Certification Authorities|Public Key Services|Enrollment Services|Certificate Templates)</field>
+    <description>CRITICAL: ADCS ACL write on $(win.eventdata.objectDN) by $(win.eventdata.subjectUserName) - ESC7 CA officer / ManageCA grant</description>
+    <mitre><id>T1649</id><id>T1098</id></mitre>
+  </rule>
+
+</group>

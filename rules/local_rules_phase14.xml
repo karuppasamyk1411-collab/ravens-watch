@@ -1,0 +1,10 @@
+<group name="goad,windows,soc,phase14">
+  <rule id="100620" level="15">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.commandLine">mimikatz|sekurlsa|lsadump|kerberos::ptt|wce\.exe|pwdump</field>
+    <description>CRITICAL: Mimikatz command line detected (T1003.001)</description>
+    <group>attack,credential_access,mimikatz,T1003,critical</group>
+    <mitre><id>T1003.001</id></mitre>
+  </rule>
+</group>
