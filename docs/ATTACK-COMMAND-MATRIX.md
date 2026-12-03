@@ -173,7 +173,9 @@ curl -sk -I https://192.168.56.50:443
 nikto -h https://192.168.56.50:443 -ssl
 ```
 **Windows side:** none — this hits the Linux Wazuh dashboard, not a DC.
-**Note:** the dashboard **is** the DA-adjacent target here; it holds `admin:admin`. Not covered by any rule.
+**Note:** the dashboard **is** the DA-adjacent target here; it holds administrative
+access to the SIEM itself. Not covered by any rule. Set a strong password for it —
+see `ENGAGEMENT-DOCUMENTATION.md` §1.2.1.
 **Gap:** the SIEM's own web surface is unmonitored.
 
 ---
