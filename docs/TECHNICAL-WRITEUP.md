@@ -80,6 +80,29 @@ authentication enabled (ESC8 preconditions met).
 **Memory:** the manager VM was raised 4096 to 6144 MB. `free -m` reports 5,921 MiB, confirming the
 change took effect.
 
+```mermaid
+timeline
+    title Engagement Timeline - 2026-11-17 to 2026-12-05
+    section Pipeline repair
+        2026-11-17 : Lab powered off at session start
+                   : Five faults found masking each other
+        2026-12-02 : Filebeat pipeline wired end to end
+    section Campaign
+        2026-11-24 : Attack campaign begins - 6 batteries
+        2026-11-25 : 1,150 discrete actions complete
+                   : wazuh_eval.py first score - 83.3 percent recall
+    section Remediation
+        2026-11-30 : 100148 gated - 36,328 down to 33 alerts
+        2026-12-03 : 100353 gated - 0 alerts per hour
+                   : 100131 restored to the live ruleset
+                   : git filter-repo - credentials scrubbed
+    section ADCS and final score
+        2026-12-05 : CA key export confirmed TP (row 46)
+                   : Forged ticket confirmed TP (row 48)
+                   : Row 43 TN to FP on working telemetry
+                   : Final score - 84.4 percent recall, 79.4 percent F1
+```
+
 ### 1.3 Scope
 
 **In scope**
@@ -933,6 +956,11 @@ carry the attribute the rule keys on.
 
 ---
 
+> **CRITICAL — rule `100353` produced 653,195 alerts, 91.3% of the corpus.**
+>
+> The dominant noise source. One rule, firing per event, swamped every other signal. Gated to
+> 200/300 post-engagement: 0 alerts/hour since.
+
 ### 4.9 Alert volume analysis
 
 Measured directly against the indexer with `track_total_hits: true`, over `kingslanding` and
@@ -1024,6 +1052,12 @@ denominator collapsed.
 > without its stated scope is meaningless. The same scorer produced 1.0%, 6.9%, 33.8% and a
 > 10,000-document sampling artefact during this engagement, purely from what was fed in.
 
+
+> **KEY FINDING — measurement discipline beats rule count.**
+>
+> Ten confident claims were disproved by later measurement during this engagement. Every
+> correction is recorded in Section 10 rather than quietly edited, because the pattern matters
+> more than the individual errors.
 
 ## 5. Problems Encountered and How Each Was Solved
 
@@ -1486,32 +1520,53 @@ about the environment. It is in the same category as rows 18/35/41.
 
 ## 6. Confusion Matrix and Metrics
 
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px 0">
+<div style="background:#0d1117;border:1px solid #238636;padding:7px 14px;border-radius:6px;text-align:center">
+  <div style="color:#3fb950;font-size:1.7em;font-weight:bold">84.4%</div>
+  <div style="color:#8b949e;font-size:0.8em">Recall (27/32)</div>
+</div>
+<div style="background:#0d1117;border:1px solid #388bfd;padding:7px 14px;border-radius:6px;text-align:center">
+  <div style="color:#58a6ff;font-size:1.7em;font-weight:bold">75.0%</div>
+  <div style="color:#8b949e;font-size:0.8em">Precision</div>
+</div>
+<div style="background:#0d1117;border:1px solid #da3633;padding:7px 14px;border-radius:6px;text-align:center">
+  <div style="color:#f85149;font-size:1.7em;font-weight:bold">90.0%</div>
+  <div style="color:#8b949e;font-size:0.8em">FPR (9/10)</div>
+</div>
+<div style="background:#0d1117;border:1px solid #d29922;padding:7px 14px;border-radius:6px;text-align:center">
+  <div style="color:#e3b341;font-size:1.7em;font-weight:bold">79.4%</div>
+  <div style="color:#8b949e;font-size:0.8em">F1</div>
+</div>
+</div>
+
 ### 6.1 Final — commit 9941b22
 
 ```mermaid
 quadrantChart
-    title Detection Rules — Coverage Value vs Alert Noise
-    x-axis Low Alert Volume --> High Alert Volume
-    y-axis Low Detection Value --> High Detection Value
-    quadrant-1 High value · manageable noise
-    quadrant-2 High value · needs tuning
-    quadrant-3 Low priority
-    quadrant-4 Urgent — fix or suppress
-    100102 DCSync: [0.12, 0.95]
-    100103 AS-REP roast: [0.18, 0.88]
-    100187 PS Encoded: [0.20, 0.82]
-    100316 Defender Disabled: [0.14, 0.78]
-    100560 CA Key Theft: [0.10, 0.96]
-    100394 Forged Ticket: [0.10, 0.92]
-    100170 Dir Write Priv Group: [0.15, 0.85]
-    100140 Added to DA: [0.12, 0.90]
-    100197 LSASS Access: [0.72, 0.60]
-    100131 SYSVOL Access: [0.55, 0.30]
-    100148 Priv Assign: [0.82, 0.22]
-    100353 LDAP Flood: [0.95, 0.12]
-    100304 gpupdate: [0.60, 0.18]
-    100184 Explicit Creds: [0.68, 0.45]
+    title Detection rules - value vs noise
+    x-axis "Low volume" --> "High volume"
+    y-axis "Low value" --> "High value"
+    quadrant-1 Keep as is
+    quadrant-2 Tune
+    quadrant-3 Lowest priority
+    quadrant-4 Fix or suppress
+    CA key theft 100560: [0.10, 0.95]
+    Forged ticket 100394: [0.18, 0.90]
+    DCSync 100102: [0.26, 0.85]
+    Added to DA 100140: [0.34, 0.80]
+    Priv dir write 100170: [0.42, 0.75]
+    AS-REP 100103: [0.50, 0.70]
+    PS encoded 100187: [0.58, 0.65]
+    Defender off 100316: [0.66, 0.60]
+    Explicit creds 100184: [0.80, 0.42]
+    LSASS 100197: [0.62, 0.38]
+    SYSVOL 100131: [0.50, 0.28]
+    gpupdate 100304: [0.58, 0.20]
+    Priv assign 100148: [0.76, 0.16]
+    LDAP flood 100353: [0.88, 0.10]
 ```
+
+
 
 ```mermaid
 flowchart TD
