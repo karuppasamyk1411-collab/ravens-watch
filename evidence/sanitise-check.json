@@ -1,0 +1,11 @@
+{
+ "internal_ipv4_hits": 0,
+ "internal_ipv6_hits": 0,
+ "upn_hits": 0,
+ "domain_account_hits": 0,
+ "long_hex_hits": 0,
+ "full_log_present": false,
+ "eventdata_present": false,
+ "bytes": 173611,
+ "records": 297
+}

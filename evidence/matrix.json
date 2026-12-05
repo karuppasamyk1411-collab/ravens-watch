@@ -1,0 +1,13 @@
+{
+ "TP": 27,
+ "FN": 5,
+ "FP": 9,
+ "TN": 1,
+ "recall_pct": 84.4,
+ "precision_pct": 75.0,
+ "fpr_pct": 90.0,
+ "specificity_pct": 10.0,
+ "accuracy_pct": 66.7,
+ "f1": 0.794,
+ "scored_rows": 42
+}

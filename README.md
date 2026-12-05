@@ -4,7 +4,12 @@
 
 Built and validated against [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (`sevenkingdoms.local`), but the scorer and CSV format work against any Wazuh deployment.
 
-> **⚠ PRIVATE REPO REQUIRED** — `ENGAGEMENT-DOCUMENTATION.md` contains lab credentials. Keep this repository private.
+> **⚠ PRIVATE REPO REQUIRED** — keep this repository private. Credentials were scrubbed from
+> the working tree and from git history; the docs describe *where* a password lives, never its value.
+
+> **📁 Evidence is included.** [`evidence/`](./evidence/) holds a read-only export of the 297
+> Wazuh alerts that support the 42 scored rows of `tests.csv`, plus the reconstructed matrix.
+> The confusion matrix below can be re-derived from those files without access to the lab.
 
 ---
 
@@ -14,9 +19,11 @@ Built and validated against [GOAD](https://github.com/Orange-Cyberdefense/GOAD) 
 |------|---------|
 | `wazuh_eval.py` | Confusion-matrix scorer — reads Wazuh `alerts.json` and a ground-truth CSV, outputs TP/FP/FN/TN + metrics |
 | `tests.csv` | Ground-truth test log — one row per attack or benign action performed in the lab |
-| `ATTACK-COMMAND-MATRIX.md` | Full attack runbook: 185 rules × 28 technique sections, every MITRE ID covered or gapped |
-| `RULE-PATCHES.md` | Per-phase rule-change log with before/after alert counts |
-| `ENGAGEMENT-DOCUMENTATION.md` | Environment facts, credentials, audit-policy measurements, final confusion matrix |
+| `evidence/` | **Sanitised alert export** + reconstructed matrix, per-row counts, export manifest |
+| `docs/TECHNICAL-WRITEUP.md` | Deep write-up: environment, rule development, campaign, metrics, gaps |
+| `docs/ATTACK-COMMAND-MATRIX.md` | Full attack runbook: 162 technique sections with telemetry and verdicts |
+| `docs/RULE-PATCHES.md` | Per-phase rule-change log with before/after alert counts |
+| `docs/ENGAGEMENT-DOCUMENTATION.md` | Environment facts, audit-policy measurements, canonical matrix |
 
 ---
 
@@ -129,30 +136,74 @@ id, label, technique, mitre, host, start, end, expected_rules, notes
 
 ---
 
-## Final eval results (2026-12-03)
+## Final eval results (2026-12-05)
+
+Reproduced from [`evidence/`](./evidence/) — see `evidence/matrix.md` and `evidence/comparison.md`.
 
 | Metric | Value |
 |--------|-------|
-| TP | 25 |
+| Scored rows | 42 of 48 (6 excluded) |
+| TP | 27 |
 | FN | 5 |
-| FP | 8 |
-| TN | 2 |
-| **Recall** | **83.3%** |
-| False-positive rate | 80.0% |
+| FP | 9 |
+| TN | 1 |
+| **Recall** | **84.4%** |
+| Precision | 75.0% |
+| False-positive rate | 90.0% |
 | F1 | 79.4% |
 | Background alert rate | 988 alerts/hour (rule 100353 baseline) |
 
-Remaining gaps: ESC7 (pending `auditpol` for Certification Services), Diamond ticket (structurally undetectable at the host level), 13 commandLine/named-pipe rules blocked by rule-tree node limit on 5.8 GB VM.
+The same campaign scored on an earlier 45-row set gave TP 25 / recall 83.3%; the progression
+and the two excluded rows are documented in `docs/TECHNICAL-WRITEUP.md` §6.5. Recall is not
+comparable across row counts — the denominators differ (30 vs 32 malicious).
+
+Remaining gaps: ESC7 (PKI objects carry no SACL in this estate), machine-account DCSync
+(negated by design in `100102`), silver ticket (no detector built), and `100131`'s SYSVOL
+false positives (needs a volume gate, not a permission gate).
 
 ---
 
 ## Rule tree node limit
 
-Wazuh's analysisd allocates 25% of RAM for a DFA rule tree. On 5.8 GB RAM:
+Wazuh's analysisd allocates 40% of physical RAM to a DFA rule tree, at 32 bytes per node. On this 5.9 GB VM:
 
-- **Hard limit:** 77,614,899 nodes
-- **Cost per rule:** normal field-match rules add a few hundred nodes (safe). Regex rules with many `|` alternatives on fields not already in the tree can add 28–30 M nodes each.
-- **Fix:** increase VM RAM to 8 GB to load the remaining commandLine/named-pipe rules (100500–100531, 100610–100650).
+- **Top-level rules:** normal field-match rules add a few hundred nodes (safe). Regex rules with many `|` alternatives on fields not already in the tree can add 28–30 M nodes each.
+- **Measured:** warning at 48,509,280 nodes, hard limit 77,614,848 (32 B/node).
+- **Fix:** increase VM RAM to 8 GB — both thresholds scale with physical memory.
+
+---
+
+## Verifying the numbers without the lab
+
+The 84.4% matrix is independently checkable from this repo alone:
+
+1. `evidence/manifest.json` — export timestamp, full index snapshot, SHA256 of `tests.csv` and of the exporter.
+2. `evidence/rows.json` — for each scored row: expected rule IDs, exact alert counts, and the derived verdict.
+3. `evidence/matrix.json` — TP/FN/FP/TN recomputed from those counts.
+4. `evidence/comparison.md` — per-row table: export vs `tests.csv` vs the documented matrix.
+5. `evidence/sanitise-check.json` — machine-readable proof that no `full_log`, `eventdata`, IP, UPN or hash survived the export.
+
+To re-derive the matrix yourself, count `rows.json` entries with `verdict == "TP"` etc.:
+
+```bash
+python3 -c "import json,collections;r=json.load(open('evidence/rows.json'));\
+print(collections.Counter(x['verdict'] for x in r))"
+# Counter({'TP': 27, 'FP': 9, 'FN': 5, 'TN': 1})
+```
+
+The exporter itself (`evidence/export_evidence.py` in `docs/TECHNICAL-WRITEUP.md` §17, or the
+staged copy) re-runs against any Wazuh that still holds the alert indices.
+
+### What the export does not contain
+
+No `full_log`, no `data.win.eventdata`, no command lines, no internal IPs, no account UPNs, no
+hashes. Only provenance-grade fields: `timestamp`, `rule.id`, `rule.level`, `rule.description`,
+`rule.groups`, `rule.mitre`, `agent.id`, `agent.name`, the Windows `eventID` and channel, and
+the document `_id`. Alert **counts are exact**; sample documents are capped at 40 per row.
+
+> Note: Wazuh interpolates `$(field)` values into `rule.description`, so descriptions can carry
+> account and address detail even when `eventdata` is never fetched. The exporter redacts UPNs,
+> IPv6, IPv4 and `DOMAIN\user` before writing. `sanitise-check.json` records the result.
 
 ---
 
@@ -162,6 +213,7 @@ Wazuh's analysisd allocates 25% of RAM for a DFA rule tree. On 5.8 GB RAM:
 2. Create a new `tests.csv` for your environment using `wazuh_eval.py add` or `run`.
 3. Run `wazuh_eval.py score --alerts <path>` pointing at your alert file.
 4. Rule IDs in `expected_rules` should match your deployment's custom rule numbering.
+5. Copy `rules/*.xml` into `/var/ossec/etc/rules/` and validate with `wazuh-analysisd -t`.
 
 ---
 

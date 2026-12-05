@@ -1,0 +1,152 @@
+
+/* GOAD SOC Dark Theme */
+body, html {
+  background: #07090f !important;
+}
+
+.euiPageBody, .kbnAppWrapper, .app-wrapper, .newsfeed-flyout {
+  background: #07090f !important;
+}
+
+/* Subtle teal grid overlay */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  background-image:
+    linear-gradient(rgba(0,229,204,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,204,0.025) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Panel cards */
+.euiPanel, .euiCard {
+  background: #0b0f1e !important;
+  border: 1px solid rgba(0,200,180,0.12) !important;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,229,204,0.04) !important;
+  border-radius: 6px !important;
+}
+
+/* Metric numbers - teal glow */
+.mtrVis__container .mtrVis__value {
+  color: #00e5cc !important;
+  text-shadow: 0 0 24px rgba(0,229,204,0.6) !important;
+  font-weight: 300 !important;
+  letter-spacing: -0.02em !important;
+}
+
+/* Panel titles */
+.embPanel__title button span,
+.embPanel__titleInner,
+[data-test-subj="embeddablePanelHeading"] {
+  color: #00bfa5 !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.15em !important;
+  text-transform: uppercase !important;
+}
+
+/* Top navigation bar */
+.euiHeader, .euiHeader--fixed {
+  background: #040609 !important;
+  border-bottom: 1px solid rgba(0,229,204,0.15) !important;
+  box-shadow: 0 1px 12px rgba(0,229,204,0.05) !important;
+}
+
+/* Nav sidebar */
+.euiNavDrawer, .euiNavDrawerMenu, nav[class*="euiNav"] {
+  background: #040609 !important;
+  border-right: 1px solid rgba(0,229,204,0.1) !important;
+}
+
+/* Filter bar */
+.globalFilterBar, .euiFilterBar {
+  background: #07090f !important;
+  border-bottom: 1px solid rgba(0,229,204,0.08) !important;
+}
+
+/* Search bar */
+.euiFieldSearch, .euiSearchBar__searchHolder input {
+  background: #0b0f1e !important;
+  border-color: rgba(0,229,204,0.2) !important;
+  color: #c0f0eb !important;
+}
+
+/* Table rows */
+.euiTable, .euiTableRow {
+  background: #0b0f1e !important;
+}
+.euiTableRow:hover {
+  background: rgba(0,200,180,0.06) !important;
+}
+.euiTableHeaderCell {
+  color: #00bfa5 !important;
+  font-size: 10px !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase !important;
+}
+
+/* Badges / level pills */
+.euiBadge {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #07090f; }
+::-webkit-scrollbar-thumb { background: rgba(0,200,180,0.25); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,229,204,0.5); }
+
+/* Chart backgrounds */
+.visChart, .visualization {
+  background: transparent !important;
+}
+
+/* Button accents */
+.euiButton--primary {
+  background: rgba(0,229,204,0.15) !important;
+  border-color: rgba(0,229,204,0.4) !important;
+  color: #00e5cc !important;
+}
+
+/* Alert level colour coding in tables */
+td[data-column="rule.level"] .euiBadge { background: #1a2a1a; color: #4caf50; }
+
+
+
+/* ── Pagination to top (Splunk-style) — oui selectors ──────── */
+.ouiDataGrid__pagination,
+.ouiTablePagination,
+[class*="dscTable"] .ouiTablePagination {
+  order: -1 !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  background: #0b0f1e !important;
+  border-bottom: 1px solid rgba(0,200,180,0.15) !important;
+  padding: 6px 12px !important;
+  margin-bottom: 4px !important;
+}
+
+/* Page number buttons */
+.ouiPagination__list { display: flex !important; }
+.ouiPaginationButton { color: #8899aa !important; font-size: 11px !important; }
+.ouiPaginationButton-isActive,
+.ouiPaginationButton[aria-current="true"] {
+  color: #00e5cc !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid #00e5cc !important;
+}
+
+/* Rows-per-page button */
+[data-test-subj="tablePaginationPopoverButton"],
+[class*="rowsPerPage"] button {
+  color: #00e5cc !important;
+  border: 1px solid rgba(0,229,204,0.3) !important;
+  font-size: 11px !important;
+}

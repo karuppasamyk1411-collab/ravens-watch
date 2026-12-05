@@ -1,0 +1,754 @@
+[
+ {
+  "test_id": "1",
+  "label": "malicious",
+  "technique": "Kerberos user enumeration",
+  "mitre": "T1087.002",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-24T23:58:50+00:00",
+  "window_end": "2026-11-25T00:10:48+00:00",
+  "expected_rules": [
+   "100340"
+  ],
+  "total_alerts": 8,
+  "rule_counts": {
+   "100340": 8
+  },
+  "sample_exported": 8,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "2",
+  "label": "malicious",
+  "technique": "RID cycling SAMR",
+  "mitre": "T1087.002",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-24T23:56:14+00:00",
+  "window_end": "2026-11-25T00:08:33+00:00",
+  "expected_rules": [
+   "100374"
+  ],
+  "total_alerts": 6,
+  "rule_counts": {
+   "100374": 6
+  },
+  "sample_exported": 6,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "3",
+  "label": "malicious",
+  "technique": "Password spray",
+  "mitre": "T1110.003",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-24T23:56:14+00:00",
+  "window_end": "2026-11-25T00:08:33+00:00",
+  "expected_rules": [
+   "100374"
+  ],
+  "total_alerts": 6,
+  "rule_counts": {
+   "100374": 6
+  },
+  "sample_exported": 6,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "4",
+  "label": "malicious",
+  "technique": "User creation",
+  "mitre": "T1136.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:04:23+00:00",
+  "window_end": "2026-11-25T00:08:24+00:00",
+  "expected_rules": [
+   "100144"
+  ],
+  "total_alerts": 2,
+  "rule_counts": {
+   "100144": 2
+  },
+  "sample_exported": 2,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "5",
+  "label": "malicious",
+  "technique": "Added to Domain Admins",
+  "mitre": "T1098",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:04:29+00:00",
+  "window_end": "2026-11-25T00:08:29+00:00",
+  "expected_rules": [
+   "100140"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100140": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "6",
+  "label": "malicious",
+  "technique": "Password reset",
+  "mitre": "T1098",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:04:23+00:00",
+  "window_end": "2026-11-25T00:08:29+00:00",
+  "expected_rules": [
+   "100121"
+  ],
+  "total_alerts": 3,
+  "rule_counts": {
+   "100121": 3
+  },
+  "sample_exported": 3,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "8",
+  "label": "malicious",
+  "technique": "Service install",
+  "mitre": "T1543.003",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:04:39+00:00",
+  "window_end": "2026-11-25T00:08:39+00:00",
+  "expected_rules": [
+   "100195"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100195": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "9",
+  "label": "malicious",
+  "technique": "Scheduled task persistence",
+  "mitre": "T1053.005",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:04:42+00:00",
+  "window_end": "2026-11-25T00:08:42+00:00",
+  "expected_rules": [
+   "100192"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100192": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "10",
+  "label": "malicious",
+  "technique": "DCSync DRSUAPI",
+  "mitre": "T1003.006",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:50:01+00:00",
+  "window_end": "2026-11-25T00:58:52+00:00",
+  "expected_rules": [
+   "100102"
+  ],
+  "total_alerts": 57,
+  "rule_counts": {
+   "100102": 57
+  },
+  "sample_exported": 40,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "11",
+  "label": "malicious",
+  "technique": "AS-REP roast",
+  "mitre": "T1558.004",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:47:40+00:00",
+  "window_end": "2026-11-25T00:58:49+00:00",
+  "expected_rules": [
+   "100103"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100103": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "12",
+  "label": "malicious",
+  "technique": "Kerberoast SPN",
+  "mitre": "T1558.003",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:46:51+00:00",
+  "window_end": "2026-11-25T00:59:51+00:00",
+  "expected_rules": [
+   "100101"
+  ],
+  "total_alerts": 0,
+  "rule_counts": {},
+  "sample_exported": 0,
+  "verdict": "FN"
+ },
+ {
+  "test_id": "13",
+  "label": "malicious",
+  "technique": "Security log cleared",
+  "mitre": "T1070.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:51:47+00:00",
+  "window_end": "2026-11-25T00:55:47+00:00",
+  "expected_rules": [],
+  "total_alerts": 0,
+  "rule_counts": {},
+  "sample_exported": 0,
+  "verdict": "FN"
+ },
+ {
+  "test_id": "14",
+  "label": "malicious",
+  "technique": "Defender disabled",
+  "mitre": "T1562.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T01:30:10+00:00",
+  "window_end": "2026-11-25T01:34:10+00:00",
+  "expected_rules": [
+   "100316"
+  ],
+  "total_alerts": 5,
+  "rule_counts": {
+   "100316": 5
+  },
+  "sample_exported": 5,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "15",
+  "label": "malicious",
+  "technique": "Audit policy tampered",
+  "mitre": "T1562.002",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:52:00+00:00",
+  "window_end": "2026-11-25T00:56:00+00:00",
+  "expected_rules": [
+   "100143"
+  ],
+  "total_alerts": 2,
+  "rule_counts": {
+   "100143": 2
+  },
+  "sample_exported": 2,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "16",
+  "label": "malicious",
+  "technique": "Encoded hidden PowerShell",
+  "mitre": "T1059.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T02:58:36+00:00",
+  "window_end": "2026-11-25T03:14:50+00:00",
+  "expected_rules": [
+   "100187"
+  ],
+  "total_alerts": 3,
+  "rule_counts": {
+   "100187": 3
+  },
+  "sample_exported": 3,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "17",
+  "label": "malicious",
+  "technique": "Recon net user domain",
+  "mitre": "T1087.002",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T01:38:08+00:00",
+  "window_end": "2026-11-25T01:44:46+00:00",
+  "expected_rules": [],
+  "total_alerts": 0,
+  "rule_counts": {},
+  "sample_exported": 0,
+  "verdict": "FN"
+ },
+ {
+  "test_id": "19",
+  "label": "malicious",
+  "technique": "Machine account created",
+  "mitre": "T1136.002",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:52:25+00:00",
+  "window_end": "2026-11-25T00:56:25+00:00",
+  "expected_rules": [
+   "100264"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100264": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "20",
+  "label": "malicious",
+  "technique": "userAccountControl modified",
+  "mitre": "T1098",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:50:01+00:00",
+  "window_end": "2026-11-25T00:54:03+00:00",
+  "expected_rules": [
+   "100172"
+  ],
+  "total_alerts": 5,
+  "rule_counts": {
+   "100172": 5
+  },
+  "sample_exported": 5,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "21",
+  "label": "malicious",
+  "technique": "Privileged group via dir write",
+  "mitre": "T1098",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:50:10+00:00",
+  "window_end": "2026-11-25T00:59:20+00:00",
+  "expected_rules": [
+   "100170"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100170": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "22",
+  "label": "malicious",
+  "technique": "GPO modification",
+  "mitre": "T1098",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:52:28+00:00",
+  "window_end": "2026-11-25T00:59:20+00:00",
+  "expected_rules": [
+   "100170"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100170": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "23",
+  "label": "malicious",
+  "technique": "Roastable user create change",
+  "mitre": "T1098",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T01:55:02+00:00",
+  "window_end": "2026-11-25T01:59:07+00:00",
+  "expected_rules": [
+   "100122",
+   "100144"
+  ],
+  "total_alerts": 14,
+  "rule_counts": {
+   "100122": 10,
+   "100144": 4
+  },
+  "sample_exported": 14,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "24",
+  "label": "malicious",
+  "technique": "LDAP search flood",
+  "mitre": "T1087.002",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T02:13:07+00:00",
+  "window_end": "2026-11-25T02:23:41+00:00",
+  "expected_rules": [
+   "100354"
+  ],
+  "total_alerts": 35,
+  "rule_counts": {
+   "100354": 35
+  },
+  "sample_exported": 35,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "25",
+  "label": "malicious",
+  "technique": "LSASS memory access",
+  "mitre": "T1003.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T02:42:01+00:00",
+  "window_end": "2026-11-25T02:53:59+00:00",
+  "expected_rules": [
+   "100197"
+  ],
+  "total_alerts": 21,
+  "rule_counts": {
+   "100197": 21
+  },
+  "sample_exported": 21,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "26",
+  "label": "malicious",
+  "technique": "LLMNR NBT-NS bait",
+  "mitre": "T1557.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T01:38:08+00:00",
+  "window_end": "2026-11-25T01:49:51+00:00",
+  "expected_rules": [
+   "100231"
+  ],
+  "total_alerts": 99,
+  "rule_counts": {
+   "100231": 99
+  },
+  "sample_exported": 40,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "27",
+  "label": "malicious",
+  "technique": "Timestomping",
+  "mitre": "T1070.006",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T03:04:43+00:00",
+  "window_end": "2026-11-25T03:14:07+00:00",
+  "expected_rules": [
+   "100218"
+  ],
+  "total_alerts": 13,
+  "rule_counts": {
+   "100218": 13
+  },
+  "sample_exported": 13,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "28",
+  "label": "malicious",
+  "technique": "Teams updater masquerade",
+  "mitre": "T1036.005",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T02:32:26+00:00",
+  "window_end": "2026-11-25T02:40:42+00:00",
+  "expected_rules": [],
+  "total_alerts": 0,
+  "rule_counts": {},
+  "sample_exported": 0,
+  "verdict": "FN"
+ },
+ {
+  "test_id": "29",
+  "label": "malicious",
+  "technique": "Vendor masquerade LOLBAS",
+  "mitre": "T1036.005",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T02:47:14+00:00",
+  "window_end": "2026-11-25T03:10:55+00:00",
+  "expected_rules": [
+   "100151"
+  ],
+  "total_alerts": 13,
+  "rule_counts": {
+   "100151": 13
+  },
+  "sample_exported": 13,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "31",
+  "label": "malicious",
+  "technique": "Reverse SSH tunnel",
+  "mitre": "T1572",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T03:08:18+00:00",
+  "window_end": "2026-11-25T03:22:06+00:00",
+  "expected_rules": [
+   "100390"
+  ],
+  "total_alerts": 0,
+  "rule_counts": {},
+  "sample_exported": 0,
+  "verdict": "FN"
+ },
+ {
+  "test_id": "32",
+  "label": "malicious",
+  "technique": "PowerShell download cradle",
+  "mitre": "T1059.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T03:02:09+00:00",
+  "window_end": "2026-11-25T03:14:50+00:00",
+  "expected_rules": [
+   "100313"
+  ],
+  "total_alerts": 7,
+  "rule_counts": {
+   "100313": 7
+  },
+  "sample_exported": 7,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "33",
+  "label": "malicious",
+  "technique": "PowerShell credential tooling",
+  "mitre": "T1003",
+  "host": "KINGSLANDING",
+  "window_start": "2026-11-25T00:45:41+00:00",
+  "window_end": "2026-11-25T01:02:51+00:00",
+  "expected_rules": [
+   "100314"
+  ],
+  "total_alerts": 3,
+  "rule_counts": {
+   "100314": 3
+  },
+  "sample_exported": 3,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "34",
+  "label": "benign",
+  "technique": "RDP/interactive logon as domain admin",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-01T21:29:21.702642+00:00",
+  "window_end": "2026-12-01T21:33:43.264802+00:00",
+  "expected_rules": [
+   "100184",
+   "100344",
+   "100360",
+   "100361"
+  ],
+  "total_alerts": 7,
+  "rule_counts": {
+   "100184": 4,
+   "100344": 1,
+   "100360": 1,
+   "100361": 1
+  },
+  "sample_exported": 7,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "36",
+  "label": "benign",
+  "technique": "gpupdate /force (100353 LDAP)",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-01T21:36:08.906221+00:00",
+  "window_end": "2026-12-01T21:41:05.968719+00:00",
+  "expected_rules": [
+   "100304"
+  ],
+  "total_alerts": 2,
+  "rule_counts": {
+   "100304": 2
+  },
+  "sample_exported": 2,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "37",
+  "label": "benign",
+  "technique": "Get-ADUser -Filter * | Select -First 50",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-01T21:40:06.499799+00:00",
+  "window_end": "2026-12-01T21:44:28.702684+00:00",
+  "expected_rules": [
+   "100354"
+  ],
+  "total_alerts": 4,
+  "rule_counts": {
+   "100354": 4
+  },
+  "sample_exported": 4,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "38",
+  "label": "benign",
+  "technique": "Defender quick scan (100197)",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-01T21:43:29.327540+00:00",
+  "window_end": "2026-12-01T21:48:21.046013+00:00",
+  "expected_rules": [
+   "100197"
+  ],
+  "total_alerts": 16,
+  "rule_counts": {
+   "100197": 16
+  },
+  "sample_exported": 16,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "39",
+  "label": "benign",
+  "technique": "Restart-Service WazuhSvc (100218)",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-01T21:47:22.312041+00:00",
+  "window_end": "2026-12-01T21:52:05.552582+00:00",
+  "expected_rules": [
+   "100218"
+  ],
+  "total_alerts": 8,
+  "rule_counts": {
+   "100218": 8
+  },
+  "sample_exported": 8,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "40",
+  "label": "benign",
+  "technique": "user changes own password",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-01T21:51:06.077433+00:00",
+  "window_end": "2026-12-01T21:55:34.703142+00:00",
+  "expected_rules": [
+   "100121"
+  ],
+  "total_alerts": 0,
+  "rule_counts": {},
+  "sample_exported": 0,
+  "verdict": "TN"
+ },
+ {
+  "test_id": "42",
+  "label": "benign",
+  "technique": "create + delete harmless scheduled task (100192)",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-01T21:58:07.546190+00:00",
+  "window_end": "2026-12-01T22:02:40.750049+00:00",
+  "expected_rules": [
+   "100192"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100192": 1
+  },
+  "sample_exported": 1,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "43",
+  "label": "benign",
+  "technique": "net use \\\\KINGSLANDING\\SYSVOL",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-05T01:13:40+00:00",
+  "window_end": "2026-12-05T01:19:00+00:00",
+  "expected_rules": [
+   "100131"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100131": 1
+  },
+  "sample_exported": 1,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "44",
+  "label": "benign",
+  "technique": "rerun2 Start-Process -Credential admin (100184)",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-02T00:09:04.515553+00:00",
+  "window_end": "2026-12-02T00:13:27.124762+00:00",
+  "expected_rules": [
+   "100184"
+  ],
+  "total_alerts": 10,
+  "rule_counts": {
+   "100184": 10
+  },
+  "sample_exported": 10,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "45",
+  "label": "benign",
+  "technique": "rerun8 AD user create/add/remove/delete",
+  "mitre": "",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-02T00:12:27.890278+00:00",
+  "window_end": "2026-12-02T00:17:03.405879+00:00",
+  "expected_rules": [
+   "100144",
+   "100121",
+   "100122"
+  ],
+  "total_alerts": 8,
+  "rule_counts": {
+   "100122": 4,
+   "100121": 2,
+   "100144": 2
+  },
+  "sample_exported": 8,
+  "verdict": "FP"
+ },
+ {
+  "test_id": "46",
+  "label": "malicious",
+  "technique": "ADCS CA private key export",
+  "mitre": "T1552.004",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-05T00:48:00+00:00",
+  "window_end": "2026-12-05T00:53:30+00:00",
+  "expected_rules": [
+   "100560",
+   "100562"
+  ],
+  "total_alerts": 6,
+  "rule_counts": {
+   "100560": 4,
+   "100562": 2
+  },
+  "sample_exported": 6,
+  "verdict": "TP"
+ },
+ {
+  "test_id": "48",
+  "label": "malicious",
+  "technique": "Golden/Silver ticket forged logon",
+  "mitre": "T1558.001",
+  "host": "KINGSLANDING",
+  "window_start": "2026-12-05T00:59:00+00:00",
+  "window_end": "2026-12-05T01:05:30+00:00",
+  "expected_rules": [
+   "100394"
+  ],
+  "total_alerts": 1,
+  "rule_counts": {
+   "100394": 1
+  },
+  "sample_exported": 1,
+  "verdict": "TP"
+ }
+]

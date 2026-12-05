@@ -1,0 +1,118 @@
+{
+ "exported_utc": "2026-12-05T12:43:53.914569Z",
+ "tool": "export_evidence.py",
+ "tool_sha256": "d5b1055e9e5dc929fb40e3f17107d1baff19365065153ade644fb3d4b7f85adb",
+ "endpoint": "https://localhost:9200",
+ "index_pattern": "wazuh-alerts-4.x-*",
+ "pad_seconds": 120,
+ "tests_csv": "/tmp/tests.csv",
+ "tests_csv_sha256": "f69cb846e3df77575b02c13b5dcd2733c2b35591360389301f611138939b8360",
+ "rows_total": 48,
+ "rows_scored": 42,
+ "rows_excluded": [
+  "7",
+  "18",
+  "30",
+  "35",
+  "41",
+  "47"
+ ],
+ "indices_at_export": [
+  {
+   "index": "wazuh-alerts-4.x-2026.11.17",
+   "docs.count": "243912",
+   "store.size": "64.5mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.18",
+   "docs.count": "1164051",
+   "store.size": "265.1mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.19",
+   "docs.count": "574610",
+   "store.size": "161.5mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.20",
+   "docs.count": "84666",
+   "store.size": "111.5mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.21",
+   "docs.count": "27688",
+   "store.size": "44.6mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.22",
+   "docs.count": "80753",
+   "store.size": "113mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.23",
+   "docs.count": "87918",
+   "store.size": "122.3mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.24",
+   "docs.count": "100287",
+   "store.size": "149.4mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.25",
+   "docs.count": "72063",
+   "store.size": "135mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.26",
+   "docs.count": "65303",
+   "store.size": "84.9mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.27",
+   "docs.count": "309080",
+   "store.size": "293.5mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.28",
+   "docs.count": "99645",
+   "store.size": "135.4mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.29",
+   "docs.count": "122835",
+   "store.size": "166.8mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.11.30",
+   "docs.count": "56967",
+   "store.size": "80.3mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.12.01",
+   "docs.count": "130208",
+   "store.size": "184.6mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.12.02",
+   "docs.count": "162728",
+   "store.size": "221.2mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.12.03",
+   "docs.count": "16491",
+   "store.size": "32.9mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.12.04",
+   "docs.count": "6032",
+   "store.size": "12.4mb"
+  },
+  {
+   "index": "wazuh-alerts-4.x-2026.12.05",
+   "docs.count": "9219",
+   "store.size": "17.1mb"
+  }
+ ],
+ "note": "Read-only. full_log and eventdata are NOT exported."
+}
