@@ -224,6 +224,32 @@ $conf = Get-Content $OSSEC_CONF -Raw
 $conf = [regex]::Replace($conf,
     '(?s)\s*<!-- deploy-wazuh-windows:begin -->.*?<!-- deploy-wazuh-windows:end -->', '')
 
+# Wazuh's own ossec.conf template already ships Security, System and
+# Application as eventchannel localfiles. Appending our block on top of those
+# leaves ten entries with two Security subscriptions - and with two <query>
+# values the vendor's one (which drops 5145) wins. Rules 100101-100106 and
+# 100131 depend on 5140/5145, so that silently deletes evidence.
+#
+# Strip every existing eventchannel entry, not just ours, before writing.
+# Parse as XML for this: textual removal of <localfile> blocks is fragile
+# because of attribute and whitespace variation in the vendor template.
+$removed = 0
+try {
+    [xml]$doc = $conf
+    $root = $doc.ossec_config
+    $stale = @($root.localfile | Where-Object { $_.log_format -eq 'eventchannel' })
+    foreach ($lf in $stale) { [void]$root.RemoveChild($lf); $removed++ }
+    # Drop marker comments left by earlier runs of this script.
+    $comments = @($root.ChildNodes | Where-Object {
+        $_.NodeType -eq 'Comment' -and $_.Value -match 'deploy-wazuh-windows'
+    })
+    foreach ($c in $comments) { [void]$root.RemoveChild($c) }
+    $conf = $doc.OuterXml
+    if ($removed -gt 0) { Ok "removed $removed pre-existing eventchannel entries" }
+} catch {
+    Warn2 "could not parse ossec.conf for channel dedupe: $($_.Exception.Message)"
+}
+
 # Insert before the LAST closing </ossec_config>. A regex anchored with \s*$
 # fails on files that end with CRLF (which this one does), so the block was
 # silently never written. Use an explicit index-based insert instead.

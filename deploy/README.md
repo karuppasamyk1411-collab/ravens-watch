@@ -38,13 +38,41 @@ accepts — `sysmon64.exe -?` reports the supported range.
 Silent install:
 
 ```
-wazuh-autodeploy-setup.exe /VERYSILENT /SUPPRESSMSGBOXES ^
-  /ManagerHost 192.168.56.50 /AgentName HOSTNAME /NoPassword
+wazuh-autodeploy-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
-`/NoPassword` is required instead of passing an empty password. `powershell.exe`
-strips empty quoted arguments, so `-Password ""` fails parameter binding. The
-`.iss` emits `-NoPassword` for exactly this reason.
+**There are no command-line switches for the manager address or agent name.**
+The `.iss` does not parse custom parameters, so `/ManagerHost`, `/AgentName` and
+`/NoPassword` are not recognised and would be ignored. In silent mode Inno Setup
+skips the wizard pages and uses the values they were initialised with:
+
+| Field | Silent value |
+| --- | --- |
+| Manager IP | `192.168.56.50` (compiled-in default) |
+| Agent name | `{computername}` |
+| Password | empty, which becomes `-NoPassword` |
+
+That is correct for this lab and wrong for anything else. To deploy to a
+different manager, either run the wizard interactively, or edit the defaults in
+`wazuh-autodeploy.iss` (`ManagerPage.Values[0]`) and rebuild.
+
+For a one-off silent install with arbitrary values, skip the installer and run
+the script directly from an elevated prompt:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File wazuh-deploy.ps1 ^
+  -ManagerHost 192.168.56.50 -AgentName MYHOST -NoPassword ^
+  -SysmonConfig .\sysmon-goad.xml ^
+  -ResultFile C:\ProgramData\WazuhAutoDeploy\deploy-result.txt
+```
+
+`wazuh-deploy.ps1` accepts `-ManagerHost`, `-AgentName`, `-Password`,
+`-NoPassword`, `-SysmonConfig`, `-ResultFile`, `-WazuhVersion` and `-SkipSysmon`.
+The installer only ever calls it with the wizard's values.
+
+Use `-NoPassword` rather than `-Password ""`. `powershell.exe` strips empty
+quoted arguments, so the parameter binds to nothing and the script dies with
+"Missing an argument". The `.iss` emits `-NoPassword` for exactly this reason.
 
 ## Linux — `linux/`
 
@@ -101,10 +129,20 @@ even on 64-bit Windows. Scripts that assume `$env:ProgramFiles` will report
 "ossec.conf missing" after a successful install.
 
 **Duplicate channels.** Wazuh's own `ossec.conf` template already ships
-`Security`, `System` and `Application`. Appending a channel block produces
-duplicates, and with two Security entries carrying different `<query>` values,
-the vendor's query silently wins. `windows/fix-channels.ps1` removes the vendor
-entries and writes exactly seven channels in a fixed order.
+`Security`, `System` and `Application` as eventchannel entries. Appending a
+channel block on top produces duplicates, and with two Security entries carrying
+different `<query>` values the vendor's query silently wins.
+
+`wazuh-deploy.ps1` handles this: it parses `ossec.conf` as XML, removes every
+existing `eventchannel` localfile (not just ones it wrote itself), then writes
+exactly seven channels in a fixed order. A fresh install logs
+`removed N pre-existing eventchannel entries` followed by
+`7 channels written and verified`.
+
+Earlier versions only stripped their own previous block, which left the vendor
+entries in place and produced ten entries with two Security queries. If you have
+an installer older than that fix, the resulting config will show more than seven
+`eventchannel` entries and two `Security` subscriptions.
 
 **Never exclude 5140 or 5145** from the Security query. Rules `100101`–`100106`
 and `100131` key on them. Only `5156` is safe to drop.
