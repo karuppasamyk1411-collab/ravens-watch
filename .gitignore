@@ -43,6 +43,19 @@ ENV/
 pip-log.txt
 pip-delete-this-directory.txt
 
+# --------------------------------------------------------------- node/ts -----
+# The test harness uses puppeteer-core; dependencies are never committed.
+node_modules/
+package-lock.json
+npm-debug.log*
+yarn-error.log*
+.npm/
+.pnp.*
+# test harness output and throwaway scratch
+tests/*.out
+tests/*.log
+tests/diag*.js
+
 # ------------------------------------------------------------ eval output ----
 # Scorer artefacts - regenerate with wazuh_eval.py; never commit.
 # Multi-GB index dumps and their filtered variants.

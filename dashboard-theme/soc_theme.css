@@ -119,34 +119,37 @@ td[data-column="rule.level"] .euiBadge { background: #1a2a1a; color: #4caf50; }
 
 
 
-/* ── Pagination to top (Splunk-style) — oui selectors ──────── */
-.ouiDataGrid__pagination,
-.ouiTablePagination,
-[class*="dscTable"] .ouiTablePagination {
-  order: -1 !important;
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 20 !important;
-  background: #0b0f1e !important;
-  border-bottom: 1px solid rgba(0,200,180,0.15) !important;
-  padding: 6px 12px !important;
-  margin-bottom: 4px !important;
-}
 
-/* Page number buttons */
-.ouiPagination__list { display: flex !important; }
-.ouiPaginationButton { color: #8899aa !important; font-size: 11px !important; }
-.ouiPaginationButton-isActive,
-.ouiPaginationButton[aria-current="true"] {
+/* ── Pagination to top — discoverDataGrid (confirmed class) ─── */
+.discoverDataGrid .euiDataGrid__pagination {
+  order: -1 !important;
+  flex-grow: 0 !important;
+  background: #0b0f1e !important;
+  border-top: none !important;
+  border-bottom: 1px solid rgba(0,200,180,0.18) !important;
+  padding: 6px 12px !important;
+}
+.discoverDataGrid .euiDataGrid__pagination .euiPagination__list {
+  display: flex !important;
+}
+.discoverDataGrid .euiPaginationButton {
+  color: #8899aa !important;
+  font-size: 11px !important;
+}
+.discoverDataGrid .euiPaginationButton-isActive {
   color: #00e5cc !important;
   font-weight: 700 !important;
   border-bottom: 2px solid #00e5cc !important;
 }
-
-/* Rows-per-page button */
-[data-test-subj="tablePaginationPopoverButton"],
-[class*="rowsPerPage"] button {
+[data-test-subj="tablePaginationPopoverButton"] {
   color: #00e5cc !important;
   border: 1px solid rgba(0,229,204,0.3) !important;
-  font-size: 11px !important;
+}
+
+/* ── SOC pagination bar: push Discover content above the fixed 36px bar ── */
+.app-container[data-application-id='data-explorer'] main,
+[data-test-subj='discoverMainContent'],
+.dscCanvas,
+.dscCanvas_results {
+  padding-bottom: 40px !important;
 }

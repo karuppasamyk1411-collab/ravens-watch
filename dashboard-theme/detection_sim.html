@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GOAD Attack Simulation — Detection Replay</title>
+<link rel="stylesheet" href="detection_sim.css">
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-l">
+    <div class="kicker">GOAD · sevenkingdoms.local · Wazuh 4.14.10</div>
+    <h1>Attack Simulation Replay</h1>
+    <p class="lede">Every technique executed against the lab, what Wazuh recorded, and where the
+      original verdict and the repository-verified verdict disagree.</p>
+  </div>
+  <div class="hdr-r">
+    <button id="replayBtn" class="btn primary" type="button">▶ Replay</button>
+    <button id="resetBtn" class="btn" type="button">↻ Reset</button>
+  </div>
+</header>
+
+<section class="tiles" id="tiles" aria-label="Detection metrics"></section>
+
+<div class="conflict" id="conflictNote" hidden>
+  <span class="cf-ico">⚖</span>
+  <div>
+    <b id="cfCount">0</b> techniques carry a corrected verdict. The left value is the original
+    campaign reading; the right is what <code>ATTACK-COMMAND-MATRIX.md</code> and
+    <code>TECHNICAL-WRITEUP.md</code> establish after re-testing. Rows without a second value
+    were never re-tested.
+  </div>
+</div>
+
+<nav class="filters" id="filters" aria-label="Filters">
+  <div class="fgroup" data-group="verdict">
+    <span class="flabel">Verdict</span>
+    <button class="fbtn on" data-f="all" type="button">All</button>
+    <button class="fbtn" data-f="detected" type="button">Detected</button>
+    <button class="fbtn" data-f="partial" type="button">Partial</button>
+    <button class="fbtn" data-f="missed" type="button">Missed</button>
+    <button class="fbtn" data-f="na" type="button">N/A</button>
+  </div>
+  <div class="fgroup" data-group="phase">
+    <span class="flabel">Phase</span>
+    <button class="fbtn on" data-p="0" type="button">All phases</button>
+    <button class="fbtn" data-p="1" type="button">1 · ETW</button>
+    <button class="fbtn" data-p="2" type="button">2 · AD</button>
+    <button class="fbtn" data-p="3" type="button">3 · LOLBAS</button>
+    <button class="fbtn" data-p="4" type="button">4 · Sensor</button>
+  </div>
+  <div class="fgroup">
+    <label class="searchwrap">
+      <input id="search" type="search" placeholder="Search technique, ATT&CK ID, rule…" autocomplete="off">
+    </label>
+  </div>
+</nav>
+
+<main id="timeline" class="timeline"></main>
+
+<footer class="ftr">
+  <p><b>Reading the badges.</b> <span class="tag t-det">DETECTED</span> a rule fired and was
+  verified against live telemetry · <span class="tag t-par">PARTIAL</span> something fired but
+  under-graded, generic, or only half the chain · <span class="tag t-mis">MISSED</span> telemetry
+  existed and no rule matched · <span class="tag t-na">N/A</span> control blocked the action or it
+  was never executed.</p>
+  <p class="fine">Root causes: <b>Config Gap</b> audit/collection off · <b>Rule Gap</b> no rule
+  covers the event · <b>Platform Limit</b> the sensor cannot see it · <b>Structural Gap</b> no
+  telemetry exists at all · <b>Prevention</b> blocked before execution. Counts are computed from
+  the table below, not hard-coded.</p>
+</footer>
+
+<aside id="drawer" class="drawer" aria-hidden="true" role="dialog" aria-label="Technique detail">
+  <div class="dw-head">
+    <div>
+      <div class="dw-kicker" id="dwKicker">—</div>
+      <h2 id="dwTitle">—</h2>
+    </div>
+    <button id="dwClose" class="btn ghost" type="button" aria-label="Close">✕</button>
+  </div>
+  <div class="dw-body" id="dwBody"></div>
+</aside>
+<div id="scrim" class="scrim"></div>
+
+<script src="detection_sim.js" defer></script>
+</body>
+</html>
