@@ -1,0 +1,26 @@
+#!/bin/bash
+# =============================================================================
+# prerm for wazuh-autodeploy
+# Stops the agent cleanly before removal. We do NOT purge /var/ossec here -
+# dpkg-remove should leave the agent's own keys and logs untouched unless the
+# admin explicitly purges wazuh-agent itself.
+# =============================================================================
+set -e
+
+case "$1" in
+  remove|deconfigure)
+    if systemctl is-active --quiet wazuh-agent 2>/dev/null; then
+      systemctl stop wazuh-agent || true
+      echo "wazuh-agent stopped"
+    fi
+    ;;
+  upgrade|failed-upgrade)
+    # leave the service alone during an upgrade
+    ;;
+  *)
+    echo "prerm called with unknown argument '$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

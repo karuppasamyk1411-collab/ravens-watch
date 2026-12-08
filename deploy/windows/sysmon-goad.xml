@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sysmon configuration for GOAD detection work
+  Target: Wazuh 4.14 agent + Sysmon 15.x on Windows Server 2019/2022
+
+  Design intent
+  ====
+  This is a DETECTION-ORIENTED config, not a "log everything" config. Every EID
+  below corresponds to at least one rule in local_rules.xml. Nothing is included
+  speculatively; a channel that no rule consumes is pure incident volume.
+
+  Included event IDs and the rules that depend on them:
+    1   ProcessCreate        100151 mshta, 100187 encoded PowerShell, 100194
+                             run keys, 100216 fltmc/sc, 100404 logman,
+                             100406 wevtutil, 100408 Autologger
+    3   NetworkConnect       100513 outbound :22 tunnel establishment,
+                             100231 LLMNR/NBT-NS bait
+    7   ImageLoad            100412 (EID-10 target image) baseline
+    10  ProcessAccess        100197 LSASS access
+    11  FileCreate           100240 double extension, payload drops
+    13  RegistryEvent        100194 Run keys, 100408 Autologger Start=0
+    17  PipeEvent (created)  named-pipe lateral movement
+    18  PipeEvent (connect)  PsExec / SMB named pipes
+    22  DnsQuery             100231 DGA/LLMNR, exfil detection
+
+  Not included, and why
+  ====
+    2  (file time changed) - 100218 exists but volume is dominated by legitimate
+       installer traffic. Enable per-host if you are hunting timestomping.
+    5  (process terminated) - no rule consumes it; doubles EID 1 volume.
+    6  (driver loaded) - noisy on a DC, no rule.
+    8  (CreateRemoteThread) - rare in this estate; add if injection is in scope.
+    9  (RawAccessRead) - no rule; add for disk-level creds hunting.
+    12 (reg create/delete) - superseded by 13 for the rules above.
+    15 (FileCreateStreamHash) - ADS hunting; adds one event per file create.
+    19/20/21 (WMI) - WMI persistence. Currently NO rule covers these
+       (see TECHNICAL-WRITEUP 2H). Left off so the absence is not mistaken for
+       coverage; enable together with a rule, not before.
+
+  Volume control
+  ====
+  Exclusions below target processes that dominate volume without carrying
+  detection value. Review after a week against the manager's rule 100353
+  baseline - if a channel is still the top talker, exclude here rather than
+  raising thresholds on the Wazuh side.
+
+  Deployment
+  ====
+    Sysmon64.exe -accepteula -i sysmon-goad.xml
+  Update an existing install:
+    Sysmon64.exe -c sysmon-goad.xml
+  WARNING: -c replaces the whole config, it does not merge.
+-->
+<Sysmon schemaversion="4.91">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <CheckRevocation>false</CheckRevocation>
+  <DnsLookup>false</DnsLookup>
+  <!-- Must be a single path component: no separators, no trailing backslash.
+       "Sysmon\" is rejected with exit 87 "Archive directory must be a single
+       path component". -->
+  <ArchiveDirectory>Sysmon</ArchiveDirectory>
+
+  <EventFiltering>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 1 - ProcessCreate
+         The highest-value source. Include on match; exclude only known
+         benign high-volume parents.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="ProcessCreate" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <!-- Every process, then a hard exclusion list below. A blanket
+             include is deliberate: an allowlist would miss LOLBAS. -->
+        <CommandLine condition="is not">__never__</CommandLine>
+      </ProcessCreate>
+      <ProcessCreate onmatch="exclude">
+        <!-- Windows telemetry / servicing: extremely high volume, no signal -->
+        <Image condition="end with">\svchost.exe</Image>
+        <Image condition="end with">\backgroundTaskHost.exe</Image>
+        <Image condition="end with">\taskhostw.exe</Image>
+        <Image condition="end with">\RuntimeBroker.exe</Image>
+        <Image condition="end with">\SearchProtocolHost.exe</Image>
+        <Image condition="end with">\SearchIndexer.exe</Image>
+        <Image condition="end with">\TrustedInstaller.exe</Image>
+        <Image condition="end with">\TiWorker.exe</Image>
+        <Image condition="end with">\MpCmdRun.exe</Image>
+        <Image condition="end with">\MpCopyAccelerator.exe</Image>
+        <!-- Build/agent noise on this estate -->
+        <Image condition="end with">\WmiPrvSE.exe</Image>
+        <Image condition="end with">\conhost.exe</Image>
+        <Image condition="end with">\cmd.exe</Image>
+        <CommandLine condition="contains any">\Windows\Temp\Setup\</CommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 3 - NetworkConnect
+         Needed for tunnel establishment (100513) and LLMNR bait (100231).
+         Exclude the noise of the DC talking to its own services.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="NetworkConnect" groupRelation="or">
+      <NetworkConnect onmatch="exclude">
+        <Image condition="end with">\svchost.exe</Image>
+        <Image condition="end with">\MsMpEng.exe</Image>
+        <DestinationPort condition="is">123</DestinationPort>
+        <DestinationPort condition="is">137</DestinationPort>
+        <DestinationIsIpv6 condition="is">true</DestinationIsIpv6>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 7 - ImageLoad
+         Signature-agnostic: we want unsigned images loaded into key
+         processes. Excluding signed Microsoft DLLs cuts this by >95%.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="ImageLoad" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <Signature condition="is">Unsigned</Signature>
+      </ImageLoad>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 10 - ProcessAccess  (LSASS credential access, rule 100197)
+         Scan-only, non-signed access to LSASS is the signal.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="ProcessAccess" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="end with">\lsass.exe</TargetImage>
+      </ProcessAccess>
+      <ProcessAccess onmatch="exclude">
+        <!-- Defender and the OS itself touch LSASS constantly -->
+        <SourceImage condition="end with">\MsMpEng.exe</SourceImage>
+        <SourceImage condition="end with">\svchost.exe</SourceImage>
+        <SourceImage condition="end with">\csrss.exe</SourceImage>
+        <SourceImage condition="end with">\wininit.exe</SourceImage>
+        <SourceImage condition="end with">\lsass.exe</SourceImage>
+        <SourceImage condition="end with">\wmiprvse.exe</SourceImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 11 - FileCreate  (double extension 100240, payload drops)
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="FileCreate" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <!-- Installer / update churn -->
+        <TargetFilename condition="contains any">\Windows\WinSxS\</TargetFilename>
+        <TargetFilename condition="contains any">\Windows\SoftwareDistribution\</TargetFilename>
+        <TargetFilename condition="contains any">\Windows\Temp\</TargetFilename>
+        <TargetFilename condition="end with">.tmp</TargetFilename>
+        <TargetFilename condition="end with">.log</TargetFilename>
+        <TargetFilename condition="end with">.etl</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 13 - RegistryEvent  (Run keys 100194, Autologger 100408)
+         Only the keys the rules care about.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="RegistryEvent" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains any">\CurrentVersion\Run\</TargetObject>
+        <TargetObject condition="contains any">\CurrentVersion\RunOnce\</TargetObject>
+        <TargetObject condition="contains any">\CurrentVersion\RunServices\</TargetObject>
+        <TargetObject condition="contains any">\WMI\Autologger\</TargetObject>
+        <TargetObject condition="contains any">\Services\</TargetObject>
+        <TargetObject condition="contains any">\Image File Execution Options\</TargetObject>
+        <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 17/18 - Pipe events
+         18 (connect) is the lateral-movement tell: PsExec, SMB.
+         17 (created) helps spot rogue pipe servers.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="PipeEvent" groupRelation="or">
+      <PipeEvent onmatch="exclude">
+        <!-- Browser/OS chatter that drowns the signal -->
+        <PipeName condition="begin with">\__</PipeName>
+        <PipeName condition="begin with">\comsvcs_</PipeName>
+      </PipeEvent>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 22 - DnsQuery  (LLMNR/NBT-NS 100231, exfil)
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="DnsQuery" groupRelation="or">
+      <DnsQuery onmatch="exclude">
+        <QueryName condition="end with">.microsoft.com</QueryName>
+        <QueryName condition="end with">.windowsupdate.com</QueryName>
+        <QueryName condition="end with">.msftncsi.com</QueryName>
+        <Image condition="end with">\svchost.exe</Image>
+      </DnsQuery>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

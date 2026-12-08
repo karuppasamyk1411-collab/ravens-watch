@@ -1,0 +1,16 @@
+# Shell scripts and Debian maintainer scripts must keep LF endings.
+# A CRLF postinst fails on Linux with "$'\r': command not found" and the
+# .deb install aborts, so these are pinned regardless of core.autocrlf.
+*.sh        text eol=lf
+postinst    text eol=lf
+prerm       text eol=lf
+*.conf      text eol=lf
+*.xml       text eol=lf
+
+# Windows sources may use CRLF; git normalises to LF in the repository.
+*.ps1       text eol=crlf
+*.iss       text eol=crlf
+
+# Released installers are opaque binaries; never diff or convert them.
+*.exe       binary
+*.deb       binary

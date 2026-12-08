@@ -113,3 +113,11 @@ core.*
 *.seed
 *.pid.lock
 .cache/
+
+# ------------------------------------------------------------ installers -----
+# The dist/ rule above deliberately ignores build output everywhere else, but
+# the two agent installers are released artefacts and are committed on purpose.
+!deploy/windows/dist/
+!deploy/windows/dist/wazuh-autodeploy-setup.exe
+!deploy/linux/dist/
+!deploy/linux/dist/*.deb
