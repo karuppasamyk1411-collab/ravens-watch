@@ -174,6 +174,20 @@ begin
   if CurStep = ssPostInstall then begin
     Where := ExpandConstant('{commonappdata}\WazuhAutoDeploy\deploy-result.txt');
     Report := GetDeployLog();
+
+    { Never show a dialog in silent/unattended runs. /SUPPRESSMSGBOXES only
+      suppresses Inno's own dialogs; a MsgBox() called from [Code] still
+      blocks, which hangs an unattended install forever with no exit. }
+    if WizardSilent then begin
+      if Pos('RESULT: OK', Report) > 0 then
+        Log('deploy result: OK')
+      else if Report <> '' then
+        Log('deploy result: not confirmed')
+      else
+        Log('deploy result: no result file at ' + Where);
+      Exit;
+    end;
+
     if Pos('RESULT: OK', Report) > 0 then
       MsgBox('Wazuh agent deployed and enrolled.' + #13#10 + #13#10 + Report,
              mbInformation, MB_OK)

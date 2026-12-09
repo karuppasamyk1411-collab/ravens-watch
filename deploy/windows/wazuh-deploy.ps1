@@ -68,7 +68,21 @@ function Write-Result {
     param([string] $verdict)
     $out = @("RESULT: $verdict", "manager=$ManagerHost", "agent=$AgentName",
              "host=$env:COMPUTERNAME", "when=$((Get-Date).ToString('s'))") + $report
-    if ($ResultFile) { $out -join "`r`n" | Set-Content -Path $ResultFile -Encoding UTF8 }
+    if ($ResultFile) {
+        # The result path is under ProgramData, which may not exist on a clean
+        # host. Set-Content does not create parent directories, and with
+        # ErrorActionPreference=Stop the resulting exception would abort the
+        # run before the file was written - the caller then sees exit 1 and no
+        # result at all. Create the directory first, and never let a reporting
+        # failure mask the actual deployment outcome.
+        try {
+            $dir = Split-Path -Parent $ResultFile
+            if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            $out -join "`r`n" | Set-Content -Path $ResultFile -Encoding UTF8
+        } catch {
+            Write-Host "  [warn] could not write result file $ResultFile : $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
     $out | ForEach-Object { Write-Host "  $_" }
 }
 
