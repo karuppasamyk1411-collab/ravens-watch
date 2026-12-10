@@ -94,6 +94,33 @@ block = """  <!-- deploy-autodeploy:begin -->
   <localfile><log_format>audit</log_format><location>/var/log/audit/audit.log</location></localfile>
   <!-- deploy-autodeploy:end -->
 """
+# The vendor template already ships some of these logfiles. A second
+# subscription on the same path delivers every line twice, which shows up as
+# duplicate alerts, the same class of bug as the Windows eventchannel dedupe.
+# Strip any pre-existing localfile for a path we are about to add, then write
+# our own block. This also makes re-runs idempotent.
+LOCATIONS = {
+    "/var/log/auth.log", "/var/log/secure", "/var/log/syslog",
+    "/var/log/messages", "/var/log/dpkg.log", "/var/log/yum.log",
+    "/var/log/audit/audit.log",
+}
+FORMATS = {"syslog", "audit"}
+removed = 0
+
+def drop_duplicate(m):
+    global removed
+    body = m.group(0)
+    loc = re.search(r"<location>\s*(.*?)\s*</location>", body, re.S)
+    fmt = re.search(r"<log_format>\s*(.*?)\s*</log_format>", body, re.S)
+    if loc and fmt and loc.group(1) in LOCATIONS and fmt.group(1) in FORMATS:
+        removed += 1
+        return ""
+    return body
+
+t = re.sub(r"(?s)<localfile\b[^>]*>.*?</localfile>", drop_duplicate, t)
+if removed:
+    sys.stderr.write("removed %d pre-existing localfile entries\n" % removed)
+
 t = t.replace("</ossec_config>", block + "</ossec_config>", 1)
 open(p, "w").write(t)
 PYEOF

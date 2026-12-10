@@ -1,10 +1,19 @@
 #!/bin/bash
 # =============================================================================
-# postinst for wazuh-autodeploy  (v2 - offline capable)
+# postinst for wazuh-autodeploy  (v3 - deferred agent install)
 #
-# Installs the Wazuh agent from the manager's LOCAL package pool when reachable,
-# falling back to the public repo only if the pool is unavailable. This is what
-# makes "no internet on the agent side" true.
+# WHY DEFERRED
+#   dpkg holds /var/lib/dpkg/lock-frontend for the WHOLE transaction, including
+#   the time it spends running this postinst. Any `dpkg -i` / `apt-get install`
+#   started from here therefore blocks on its own parent's lock and fails with
+#       "dpkg frontend lock was locked by another process with pid <self>"
+#   v2 tried to install the agent inline and always failed this way.
+#
+#   v3 does the fast, lock-free work here (validating config and reachability),
+#   then hands the actual package install to a systemd oneshot unit. That unit's
+#   script waits for the dpkg lock to clear before touching the package DB.
+#   postinst must NOT block on that unit: the lock is only released once
+#   postinst returns, so a blocking wait would deadlock. Hence --no-block.
 #
 # ENROLLMENT
 #   4.x removed /var/ossec/bin/agent-auth. Enrollment is driven by environment
@@ -16,6 +25,9 @@ set -e
 
 CONF=/etc/wazuh-autodeploy/autodeploy.conf
 LOG=/var/log/wazuh-autodeploy.log
+HELPER_DIR=/usr/local/lib/wazuh-autodeploy
+HELPER=$HELPER_DIR/install-agent.sh
+UNIT=/etc/systemd/system/wazuh-autodeploy-install.service
 
 log()  { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 warn() { echo "$(date '+%F %T') WARN: $*" | tee -a "$LOG" >&2; }
@@ -23,63 +35,126 @@ die()  { echo "$(date '+%F %T') ERROR: $*" | tee -a "$LOG" >&2; exit 1; }
 
 case "$1" in
   configure)
-    log "wazuh-autodeploy postinst starting (v2, offline-capable)"
+    log "wazuh-autodeploy postinst starting (v3, deferred agent install)"
 
     [ -r "$CONF" ] || die "missing $CONF"
     # shellcheck source=/dev/null
     . "$CONF"
 
     [ -n "${MANAGER_IP:-}" ] || die "MANAGER_IP empty in $CONF"
-    AGENT_VERSION="${AGENT_VERSION:-4.14.10}"
-    log "manager=$MANAGER_IP agent_version=$AGENT_VERSION"
+    ENROLL_PORT="${ENROLL_PORT:-1515}"
+    log "manager=$MANAGER_IP enroll_port=$ENROLL_PORT"
 
-    # ── reachability ────────────────────────────────────────────────────────
-    timeout 5 bash -c "cat < /dev/null > /dev/tcp/$MANAGER_IP/1515" 2>/dev/null \
-      || die "manager $MANAGER_IP:1515 unreachable"
-    log "manager reachable on 1515"
+    # ── fail fast: cheap checks that need no package lock ───────────────────
+    timeout 5 bash -c "cat < /dev/null > /dev/tcp/$MANAGER_IP/$ENROLL_PORT" 2>/dev/null \
+      || die "manager $MANAGER_IP:$ENROLL_PORT unreachable"
+    log "manager reachable on $ENROLL_PORT"
 
-    # ── distro ──────────────────────────────────────────────────────────────
     if   [ -f /etc/debian_version ]; then FAMILY=debian
     elif [ -f /etc/redhat-release ]; then FAMILY=rhel
     else die "unsupported distro"; fi
     log "distro: $FAMILY"
 
-    # ── obtain the agent package ────────────────────────────────────────────
-    # Strategy, in order:
-    #   1. local pool on the manager  (no internet)
-    #   2. public repo                (needs internet)
-    POOL="http://${MANAGER_IP}/pool/wazuh-agent_${AGENT_VERSION}-1_amd64.deb"
-    TMPDEB="/tmp/wazuh-agent_${AGENT_VERSION}-1_amd64.deb"
-    GOT=0
-
-    if [ "$FAMILY" = debian ]; then
-        log "trying local pool: $POOL"
-        if curl -fsSL --connect-timeout 5 -o "$TMPDEB" "$POOL" 2>/dev/null; then
-            if dpkg-deb --info "$TMPDEB" >/dev/null 2>&1; then
-                GOT=1; log "agent package fetched from local pool"
-            else
-                warn "pool file is not a valid .deb - discarding"; rm -f "$TMPDEB"
-            fi
-        else
-            log "local pool unavailable"
-        fi
+    if [ -z "${ENROLL_PASSWORD:-}" ]; then
+      warn "no ENROLL_PASSWORD set - relying on a passwordless manager"
     fi
 
-    if [ "$GOT" -eq 0 ]; then
-        log "falling back to the public repository"
-        if [ "$FAMILY" = debian ]; then
-            install -d -m 0755 /usr/share/keyrings
-            if [ ! -s /usr/share/keyrings/wazuh.gpg ]; then
-                curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH \
-                  | gpg --no-default-keyring --keyring gnupg-ring:/usr/share/keyrings/wazuh.gpg --import >/dev/null 2>&1
-                chmod 644 /usr/share/keyrings/wazuh.gpg
-            fi
-            echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" \
-              > /etc/apt/sources.list.d/wazuh.list
-            apt-get update -qq
-        else
-            rpm --import https://packages.wazuh.com/key/GPG-KEY-WAZUH 2>/dev/null || true
-            cat > /etc/yum.repos.d/wazuh.repo <<'REPO'
+    # ── install the deferred worker ─────────────────────────────────────────
+    install -d -m 0755 "$HELPER_DIR"
+    install -d -m 0755 /var/cache/wazuh-autodeploy
+
+    cat > "$HELPER" <<'AGENTSCRIPT'
+#!/bin/bash
+# Deferred Wazuh agent installer. Runs from wazuh-autodeploy-install.service,
+# i.e. AFTER dpkg has released its locks.
+set -uo pipefail
+
+CONF=/etc/wazuh-autodeploy/autodeploy.conf
+LOG=/var/log/wazuh-autodeploy.log
+CACHE=/var/cache/wazuh-autodeploy
+
+log()  { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+warn() { echo "$(date '+%F %T') WARN: $*" | tee -a "$LOG" >&2; }
+die()  { echo "$(date '+%F %T') ERROR: $*" | tee -a "$LOG" >&2; exit 1; }
+
+[ -r "$CONF" ] || die "missing $CONF"
+# shellcheck source=/dev/null
+. "$CONF"
+
+MANAGER_PORT="${MANAGER_PORT:-1514}"
+ENROLL_PORT="${ENROLL_PORT:-1515}"
+AGENT_NAME="${AGENT_NAME:-$(hostname -s)}"
+AGENT_VERSION="${AGENT_VERSION:-4.14.10}"
+
+# ── wait for the package manager to be idle ───────────────────────────────
+# postinst returns -> dpkg releases the lock -> we proceed. The wait is capped
+# so a wedged lock cannot hang the boot forever.
+locked() {
+  local f
+  for f in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock; do
+    [ -e "$f" ] || continue
+    if command -v fuser >/dev/null 2>&1; then
+      fuser "$f" >/dev/null 2>&1 && return 0
+    fi
+  done
+  return 1
+}
+
+log "install-agent: waiting for dpkg lock to clear"
+for _ in $(seq 1 150); do
+  locked || break
+  sleep 2
+done
+if locked; then
+  die "dpkg still locked after 300s - aborting"
+fi
+log "install-agent: package lock clear"
+
+if   [ -f /etc/debian_version ]; then FAMILY=debian
+elif [ -f /etc/redhat-release ]; then FAMILY=rhel
+else die "unsupported distro"; fi
+
+# ── obtain the agent package: local pool first (offline), repo second ─────
+POOL="http://${MANAGER_IP}/pool/wazuh-agent_${AGENT_VERSION}-1_amd64.deb"
+TMPDEB="$CACHE/wazuh-agent_${AGENT_VERSION}_amd64.deb"
+GOT=0
+
+if [ "$FAMILY" = debian ] && [ ! -s "$TMPDEB" ]; then
+  log "trying local pool: $POOL"
+  if curl -fsSL --connect-timeout 10 -o "$TMPDEB.part" "$POOL" 2>/dev/null; then
+    if dpkg-deb --info "$TMPDEB.part" >/dev/null 2>&1; then
+      mv "$TMPDEB.part" "$TMPDEB"
+      GOT=1
+      log "agent package cached from local pool"
+    else
+      warn "pool file is not a valid .deb - discarding"
+      rm -f "$TMPDEB.part"
+    fi
+  else
+    log "local pool unavailable"
+    rm -f "$TMPDEB.part"
+  fi
+elif [ "$FAMILY" = debian ] && [ -s "$TMPDEB" ]; then
+  GOT=1
+  log "using cached agent package $TMPDEB"
+fi
+
+if [ "$GOT" -eq 0 ]; then
+  log "falling back to the public repository"
+  if [ "$FAMILY" = debian ]; then
+    install -d -m 0755 /usr/share/keyrings
+    if [ ! -s /usr/share/keyrings/wazuh.gpg ]; then
+      curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH \
+        | gpg --no-default-keyring --keyring gnupg-ring:/usr/share/keyrings/wazuh.gpg --import >/dev/null 2>&1 \
+        || die "could not import Wazuh GPG key"
+      chmod 644 /usr/share/keyrings/wazuh.gpg
+    fi
+    echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" \
+      > /etc/apt/sources.list.d/wazuh.list
+    apt-get update -qq || die "apt-get update failed"
+  else
+    rpm --import https://packages.wazuh.com/key/GPG-KEY-WAZUH 2>/dev/null || true
+    cat > /etc/yum.repos.d/wazuh.repo <<'REPO'
 [wazuh]
 gpgcheck=1
 gpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH
@@ -88,43 +163,42 @@ name=Wazuh
 baseurl=https://packages.wazuh.com/4.x/yum/
 protect=1
 REPO
-        fi
-        warn "this install requires internet; vendoring avoids it"
-    fi
+  fi
+  warn "this install requires internet; vendoring avoids it"
+fi
 
-    # ── install (env vars drive enrollment) ─────────────────────────────────
-    export WAZUH_MANAGER="$MANAGER_IP"
-    export WAZUH_MANAGER_PORT="${MANAGER_PORT:-1514}"
-    export WAZUH_REGISTRATION_PORT="${ENROLL_PORT:-1515}"
-    export WAZUH_AGENT_NAME="${AGENT_NAME:-$(hostname -s)}"
-    if [ -n "${ENROLL_PASSWORD:-}" ]; then
-        export WAZUH_REGISTRATION_PASSWORD="$ENROLL_PASSWORD"
-        log "enrollment password supplied"
-    else
-        warn "no ENROLL_PASSWORD set - relying on a passwordless manager"
-    fi
+# ── install (env vars drive enrollment) ───────────────────────────────────
+export WAZUH_MANAGER="$MANAGER_IP"
+export WAZUH_MANAGER_PORT="$MANAGER_PORT"
+export WAZUH_REGISTRATION_PORT="$ENROLL_PORT"
+export WAZUH_AGENT_NAME="$AGENT_NAME"
+if [ -n "${ENROLL_PASSWORD:-}" ]; then
+  export WAZUH_REGISTRATION_PASSWORD="$ENROLL_PASSWORD"
+  log "enrollment password supplied"
+else
+  warn "no ENROLL_PASSWORD set - relying on a passwordless manager"
+fi
 
-    if [ "$GOT" -eq 1 ]; then
-        log "installing from local .deb"
-        # dpkg first (no network), then apt to resolve any missing deps it can
-        dpkg -i "$TMPDEB" || {
-            warn "dpkg reported unmet dependencies; attempting apt to satisfy them"
-            apt-get install -y -f || die "dependency resolution failed"
-        }
-    else
-        log "installing from repository"
-        if [ "$FAMILY" = debian ]; then
-            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wazuh-agent || die "agent install failed"
-        else
-            dnf install -y -q wazuh-agent || die "agent install failed"
-        fi
-    fi
+if [ "$GOT" -eq 1 ]; then
+  log "installing from local .deb"
+  dpkg -i "$TMPDEB" || {
+    warn "dpkg reported unmet dependencies; attempting apt to satisfy them"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -f || die "dependency resolution failed"
+  }
+else
+  log "installing from repository"
+  if [ "$FAMILY" = debian ]; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wazuh-agent || die "agent install failed"
+  else
+    dnf install -y -q wazuh-agent || die "agent install failed"
+  fi
+fi
 
-    # ── log collection ──────────────────────────────────────────────────────
-    CONF_OSSEC=/var/ossec/etc/ossec.conf
-    if [ -f "$CONF_OSSEC" ]; then
-        cp -p "$CONF_OSSEC" "$CONF_OSSEC.bak-$(date +%Y%m%d-%H%M%S)"
-        python3 - "$CONF_OSSEC" <<'PYEOF'
+# ── log collection: dedupe vendor localfiles, then add our block ──────────
+CONF_OSSEC=/var/ossec/etc/ossec.conf
+if [ -f "$CONF_OSSEC" ]; then
+  cp -p "$CONF_OSSEC" "$CONF_OSSEC.bak-$(date +%Y%m%d-%H%M%S)"
+  python3 - "$CONF_OSSEC" <<'PYEOF'
 import re, sys
 p = sys.argv[1]
 t = open(p).read()
@@ -139,38 +213,93 @@ block = """  <!-- deploy-autodeploy:begin -->
   <localfile><log_format>audit</log_format><location>/var/log/audit/audit.log</location></localfile>
   <!-- deploy-autodeploy:end -->
 """
+# The vendor template already ships some of these logfiles. A second
+# subscription on the same path delivers every line twice, which shows up as
+# duplicate alerts, the same class of bug as the Windows eventchannel dedupe.
+# Strip any pre-existing localfile for a path we are about to add, then write
+# our own block. This also makes re-runs idempotent.
+LOCATIONS = {
+    "/var/log/auth.log", "/var/log/secure", "/var/log/syslog",
+    "/var/log/messages", "/var/log/dpkg.log", "/var/log/yum.log",
+    "/var/log/audit/audit.log",
+}
+FORMATS = {"syslog", "audit"}
+removed = 0
+
+def drop_duplicate(m):
+    global removed
+    body = m.group(0)
+    loc = re.search(r"<location>\s*(.*?)\s*</location>", body, re.S)
+    fmt = re.search(r"<log_format>\s*(.*?)\s*</log_format>", body, re.S)
+    if loc and fmt and loc.group(1) in LOCATIONS and fmt.group(1) in FORMATS:
+        removed += 1
+        return ""
+    return body
+
+t = re.sub(r"(?s)<localfile\b[^>]*>.*?</localfile>", drop_duplicate, t)
+if removed:
+    sys.stderr.write("removed %d pre-existing localfile entries\n" % removed)
+
 t = t.replace("</ossec_config>", block + "</ossec_config>", 1)
 open(p, "w").write(t)
 PYEOF
-        log "log collection configured"
-    else
-        warn "ossec.conf not found - log collection not configured"
-    fi
+  log "log collection configured"
+else
+  warn "ossec.conf not found - log collection not configured"
+fi
 
-    # ── service ─────────────────────────────────────────────────────────────
+# ── service ───────────────────────────────────────────────────────────────
+systemctl daemon-reload || true
+systemctl enable wazuh-agent >/dev/null 2>&1 || true
+systemctl restart wazuh-agent || true
+sleep 6
+if systemctl is-active --quiet wazuh-agent; then log "wazuh-agent active"; else warn "wazuh-agent not active"; fi
+
+# ── verify enrollment ─────────────────────────────────────────────────────
+KEYS=/var/ossec/etc/client.keys
+OK=0
+for _ in $(seq 1 12); do
+  [ -s "$KEYS" ] && { OK=1; break; }
+  sleep 5
+done
+
+if [ "$OK" -eq 1 ]; then
+  log "ENROLLED - verify on manager: sudo /var/ossec/bin/agent_control -l"
+else
+  log "NOT ENROLLED after 60s"
+  tail -15 /var/ossec/logs/ossec.log 2>/dev/null | tee -a "$LOG" >&2 || true
+  exit 1
+fi
+AGENTSCRIPT
+
+    chmod 0755 "$HELPER"
+
+    cat > "$UNIT" <<'UNITDEF'
+[Unit]
+Description=Wazuh agent auto-deploy (deferred out of dpkg)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/wazuh-autodeploy/install-agent.sh
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target
+UNITDEF
+
     systemctl daemon-reload || true
-    systemctl enable wazuh-agent >/dev/null 2>&1 || true
-    systemctl restart wazuh-agent || true
-    sleep 6
-    systemctl is-active --quiet wazuh-agent && log "wazuh-agent active" || warn "wazuh-agent not active"
+    systemctl enable wazuh-autodeploy-install.service >/dev/null 2>&1 || true
+    # --no-block is REQUIRED: this postinst still holds the dpkg lock, so a
+    # blocking start would wait on the very lock we are holding.
+    systemctl start --no-block wazuh-autodeploy-install.service || \
+      warn "could not start wazuh-autodeploy-install.service"
 
-    # ── verify enrollment ───────────────────────────────────────────────────
-    KEYS=/var/ossec/etc/client.keys
-    OK=0
-    for _ in $(seq 1 12); do
-        [ -s "$KEYS" ] && { OK=1; break; }
-        sleep 5
-    done
-
-    if [ "$OK" -eq 1 ]; then
-        log "ENROLLED - verify on manager: sudo /var/ossec/bin/agent_control -l"
-    else
-        log "NOT ENROLLED after 60s"
-        tail -15 /var/ossec/logs/ossec.log 2>/dev/null | tee -a "$LOG" >&2 || true
-        exit 1
-    fi
+    log "agent install deferred to wazuh-autodeploy-install.service"
+    log "track it with: systemctl status wazuh-autodeploy-install --no-pager"
     ;;
-
   abort-upgrade|abort-remove|abort-deconfigure) ;;
   *) echo "postinst called with unknown argument '$1'" >&2; exit 1 ;;
 esac
