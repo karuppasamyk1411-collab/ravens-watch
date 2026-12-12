@@ -14,7 +14,7 @@
 ; ============================================================================
 
 #define AppName        "Wazuh Auto-Deploy"
-#define AppVersion     "1.0"
+#define AppVersion     "1.0.3"
 #define AppPublisher   "GOAD Lab"
 #define DeployDir      "E:\CyberSecurity\Deploy"
 

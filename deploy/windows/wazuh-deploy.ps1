@@ -109,12 +109,21 @@ Ok 'elevated'
 if (-not [Environment]::Is64BitOperatingSystem) { Bad '64-bit Windows required'; Write-Result 'ERROR'; exit 1 }
 Ok ((Get-CimInstance Win32_OperatingSystem).Caption)
 
-if (-not (Port-Open $ManagerHost $ENROLL_PORT)) {
-    Bad "manager $ManagerHost`:$ENROLL_PORT unreachable"; Write-Result 'ERROR'; exit 1
+# The manager is NOT required to install. The agent binary, its config and its
+# service are all local; only enrollment needs the manager, and the agent
+# retries authd by itself, so a manager that comes up later is picked up
+# without re-running this installer. Gating the install on reachability used to
+# abort a run that had nothing wrong with it.
+$ManagerUp = $false
+if (Port-Open $ManagerHost $ENROLL_PORT) {
+    $ManagerUp = $true
+    Ok "manager reachable on `:$ENROLL_PORT"
+    if (Port-Open $ManagerHost $AGENT_PORT) { Ok "manager reachable on `:$AGENT_PORT" }
+    else { Warn2 "manager `:$AGENT_PORT silent - data may not flow" }
+} else {
+    Warn2 "manager $ManagerHost`:$ENROLL_PORT unreachable - installing anyway"
+    Warn2 'enrollment will complete automatically once the manager is reachable'
 }
-Ok "manager reachable on `:$ENROLL_PORT"
-if (Port-Open $ManagerHost $AGENT_PORT) { Ok "manager reachable on `:$AGENT_PORT" }
-else { Warn2 "manager `:$AGENT_PORT silent - data may not flow" }
 
 # ── download MSI ────────────────────────────────────────────────────────────
 Stage "Wazuh agent $WazuhVersion"
@@ -310,15 +319,26 @@ else { Bad 'WazuhSvc not running'; Write-Result 'ERROR'; exit 1 }
 Stage 'Enrollment'
 $keys = Join-Path $AGENT_DIR 'client.keys'
 $enrolled = $false
-for ($i = 0; $i -lt 12; $i++) {
-    if ((Test-Path $keys) -and ((Get-Item $keys).Length -gt 0)) { $enrolled = $true; break }
-    Start-Sleep -Seconds 5
-}
-if ($enrolled) { Ok 'client.keys populated - enrolled' }
-else {
-    Bad 'no key after 60s'
-    $al = Join-Path $AGENT_DIR 'ossec.log'
-    if (Test-Path $al) { Get-Content $al -Tail 8 | ForEach-Object { Warn2 $_ } }
+if ((Test-Path $keys) -and ((Get-Item $keys).Length -gt 0)) { $enrolled = $true }
+
+if ($enrolled) {
+    Ok 'client.keys populated - enrolled'
+} elseif (-not $ManagerUp) {
+    # Nothing to wait for: authd cannot answer, so the retry loop would only
+    # burn a minute and then report a failure for a manager we already knew was
+    # down. The agent enrolls on its own when the manager returns.
+    Ok 'enrollment pending: manager was unreachable at install time'
+} else {
+    for ($i = 0; $i -lt 12; $i++) {
+        if ((Test-Path $keys) -and ((Get-Item $keys).Length -gt 0)) { $enrolled = $true; break }
+        Start-Sleep -Seconds 5
+    }
+    if ($enrolled) { Ok 'client.keys populated - enrolled' }
+    else {
+        Bad 'no key after 60s'
+        $al = Join-Path $AGENT_DIR 'ossec.log'
+        if (Test-Path $al) { Get-Content $al -Tail 8 | ForEach-Object { Warn2 $_ } }
+    }
 }
 
 Stage 'Summary'
@@ -327,8 +347,14 @@ Ok "manager: $ManagerHost"
 Ok "agent dir: $AGENT_DIR"
 Ok "enrollment password: $(if ($havePw) {'supplied'} else {'none (permissive)'})"
 
-Write-Result $(if ($enrolled) { 'OK' } else { 'NOT_ENROLLED' })
-exit $(if ($enrolled) { 0 } else { 1 })
+Ok "enrollment: $(if ($enrolled) { 'enrolled' } elseif (-not $ManagerUp) { 'pending (manager unreachable)' } else { 'NOT ENROLLED' })"
+
+# The install succeeded once the agent is on disk and its service is running -
+# both are local facts. Enrollment is the only manager-dependent step, and the
+# agent retries it on its own, so a deferred enrollment is not an install
+# failure. A manager that IS reachable and still yields no key is a failure.
+if ($enrolled -or -not $ManagerUp) { Write-Result 'OK'; exit 0 }
+Write-Result 'NOT_ENROLLED'; exit 1
 
 } catch {
     Bad "unhandled: $($_.Exception.Message)"
