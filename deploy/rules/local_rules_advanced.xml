@@ -1,0 +1,207 @@
+﻿<!-- ============================================================================
+     local_rules_advanced.xml
+     Closes three blind spots identified in the GOAD detection engagement:
+
+       100630 / 100631   ADCS ESC8  (HTTP relay to a Certificate Authority)
+       100632 / 100633 / 100634   SMB lateral movement: SMBExec, admin shares,
+                                  and enumeration bursts
+       100635 / 100636 / 100637   Token impersonation and alternate
+                                  authentication material
+
+     Rule IDs 100630 to 100637 were verified unused. The deployed ruleset runs
+     100101 to 100620 as of 2026-12-12. Note that 100220 is NOT free: it is the
+     ransomware extension rule that 100213 depends on.
+
+     PREREQUISITES (these rules are inert without the telemetry below)
+     ============================================================================
+     Group 1 (ESC8) needs the CA to emit 4886 and 4887 into the Security log.
+     That happens when the ADCS role is installed on a domain controller. If the
+     CA is a standalone member server its Certificate Services events land under
+     Applications and Services Logs > Microsoft > Windows > CertificateServices,
+     which the agent does not forward by default, so add it to <localfile>.
+
+     Group 2 (5145) needs "Detailed File Share" auditing. It is OFF by default
+     and it was OFF during the GOAD engagement: only 10 events with ID 5145
+     exist across 3.4 million alerts, all from the NETLOGON rule. Enable with:
+         auditpol /set /subcategory:"Detailed File Share" /success:enable
+     Without that audit policy this group never fires. That is a prerequisite,
+     not a rule defect.
+
+     Group 3a (Sysmon EID 10) needs ProcessAccess collection. The deployed
+     sysmon-goad.xml already includes TargetImage ending in \lsass.exe, so the
+     telemetry exists. Rules 100636 and 100637 need only Logon auditing, which
+     is on by default.
+
+     VERIFICATION STATUS (2026-12-12)
+     ============================================================================
+     Rule logic: all 8 rules plus 3 negative controls pass wazuh-logtest
+     (10/10 cases). Negative controls confirm the exclusions work: C$ from
+     127.0.0.1 does not match 100633, lsass access from svchost.exe does not
+     match 100635, and a machine-account 4648 does not match 100637.
+
+     Live end-to-end on a real Windows Server 2019 agent (agent RULETEST):
+       100635  3 hits - DETECTED. Powershell.exe opened lsass with 0x1fffff;
+               alert level 14 with the correct MITRE mapping. The agent's own
+               wazuh-agent.exe opens lsass with 0x1fffff constantly, so it is
+               excluded or this rule self-fires - found by live test.
+       100632-100634  0 hits. 194 genuine 5145 events were generated on the
+               host with Detailed File Share auditing enabled, and NONE reached
+               alerting: the index contains zero 5145 alerts for that agent.
+               The prerequisite is not sufficient; 5145 forwarding needs further
+               investigation before these three can be called operational.
+       100630-100631  0 hits - no Certificate Authority exists in this lab, so
+               4887 was never emitted. Verified by logtest only.
+       100636-100637  0 hits - no logon type 9 or user 4648 was generated in
+               the test window. Verified by logtest only.
+
+     SHADOWING - learned the hard way
+     Wazuh fires exactly ONE rule per event. 100635 first shipped as an
+     independent rule and produced 0 alerts while pre-existing rule 100197
+     consumed all 11 matching Sysmon EID 10 events. It now chains via
+     <if_sid>100197</if_sid> and fires. Any future rule here that competes with
+     a broad pre-existing rule must use if_sid rather than stand alone.
+     ============================================================================ -->
+
+<group name="windows,adcs_esc8,">
+
+  <!-- ESC8 stage 1: the certificate was actually issued.
+       Event 4887 means Certificate Services approved and issued a certificate.
+       On its own this is normal PKI operation, so the level is low. It exists
+       so that issuance from an unexpected requester is visible at all. -->
+  <rule id="100630" level="4">
+    <field name="win.system.eventID">^4887$</field>
+    <field name="win.system.channel">^Security$</field>
+    <description>ADCS: certificate issued by CA to requester $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1649</id>
+    </mitre>
+  </rule>
+
+  <!-- ESC8 stage 2: the relay signature.
+       A relayed enrolment produces a certificate for a MACHINE account from an
+       IP that is not that machine, shortly after a request. Legitimate DC
+       certificate renewal is requested by the DC from the DC. Firing only on
+       machine accounts keeps every user enrolment out of the feed, which is
+       what makes this rule usable at level 12. -->
+  <rule id="100631" level="12">
+    <field name="win.system.eventID">^4887$</field>
+    <field name="win.system.channel">^Security$</field>
+    <field name="win.eventdata.subjectUserName" type="pcre2">(?i)\$$</field>
+    <description>ESC8: certificate issued to machine account $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress) - possible NTLM relay to CA HTTP enrolment</description>
+    <mitre>
+      <id>T1649</id>
+      <id>T1557.001</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="windows,smb_lateral,">
+
+  <!-- SMBExec output channel.
+       smbexec writes command output to \\target\ADMIN$\__<random> and reads it
+       back. The literal "__" prefix on a file inside ADMIN$ is the tool's
+       fingerprint and has no legitimate use. This is the most precise SMBExec
+       detection available from Windows telemetry alone.
+       Requires Detailed File Share auditing (see header). -->
+  <rule id="100632" level="13">
+    <field name="win.system.eventID">^5145$</field>
+    <field name="win.eventdata.shareName" type="pcre2">(?i)\\ADMIN\$$</field>
+    <field name="win.eventdata.relativetargetname" type="pcre2">^__</field>
+    <description>SMBExec: output file $(win.eventdata.relativetargetname) written to ADMIN$ on $(win.system.computer) by $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1021.002</id>
+      <id>T1569.002</id>
+    </mitre>
+  </rule>
+
+  <!-- Administrative share access from off box.
+       C$, ADMIN$ and D$ are how most lateral movement moves files. They are
+       also accessed constantly by the machine itself, so local traffic must be
+       excluded or this fires thousands of times per hour.
+       Level 10: suspicious but not conclusive. An administrator using
+       \\host\C$ is routine, an unprivileged account doing it is not. -->
+  <rule id="100633" level="10">
+    <field name="win.system.eventID">^5145$</field>
+    <field name="win.eventdata.shareName" type="pcre2">(?i)\\(C|ADMIN|D)\$$</field>
+    <field name="win.eventdata.ipAddress" type="pcre2" negate="yes">^(127\.0\.0\.1|::1|-)$</field>
+    <description>Lateral movement: administrative share $(win.eventdata.shareName) accessed on $(win.system.computer) by $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1021.002</id>
+      <id>T1135</id>
+    </mitre>
+  </rule>
+
+  <!-- Share enumeration burst.
+       One source touching 10 or more administrative share paths inside 60
+       seconds is enumeration or automated lateral movement, not a user opening
+       a folder. It correlates on 100633 so only administrative share hits
+       count, which keeps a file server's normal SMB chatter out of the chain. -->
+  <rule id="100634" level="12" frequency="10" timeframe="60">
+    <if_matched_sid>100633</if_matched_sid>
+    <same_source_ip />
+    <description>CRITICAL: SMB enumeration - $(win.eventdata.ipAddress) accessed 10 or more administrative share paths in 60s on $(win.system.computer)</description>
+    <mitre>
+      <id>T1135</id>
+      <id>T1021.002</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="windows,token_impersonation,">
+
+  <!-- Full access handle to LSASS.
+       This is a CHILD of 100197, not an independent rule. Wazuh fires a single
+       rule per event and 100197 (generic LSASS access) matches first, so an
+       independent rule at this ID is silently shadowed - proven by live test:
+       11 real Sysmon EID 10 events produced 11 x 100197 and 0 x independent
+       candidates. Chaining via if_sid makes this rule refine 100197 rather than
+       compete with it.
+       It keys on the ACCESS MASK a token duplication primitive needs:
+       0x1fffff and 0x1f3fff grant PROCESS_ALL_ACCESS; 0x143a and 0x1410 grant
+       the token rights needed to duplicate a token. Known legitimate callers
+       are excluded. NOTE: wazuh-agent.exe itself opens LSASS with 0x1fffff, so
+       it must stay in the exclusion list or this rule self-fires. -->
+  <rule id="100635" level="14">
+    <if_sid>100197</if_sid>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\lsass\.exe$</field>
+    <field name="win.eventdata.grantedAccess" type="pcre2">(?i)^0x(1fffff|1f3fff|143a|1410|1010)$</field>
+    <field name="win.eventdata.sourceImage" type="pcre2" negate="yes">(?i)\\(MsMpEng|csrss|wininit|lsass|svchost|wmiprvse|WerFault|taskhostw|wazuh-agent)\.exe?$</field>
+    <description>Token impersonation: $(win.eventdata.sourceImage) opened LSASS with full access mask $(win.eventdata.grantedAccess) - possible token theft</description>
+    <mitre>
+      <id>T1134</id>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Logon type 9 (NewCredentials).
+       Used by runas /netonly and by tools that want a token applying only to
+       the network. On a server this is almost always tooling: nobody runs
+       /netonly interactively on a domain controller. -->
+  <rule id="100636" level="10">
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^9$</field>
+    <description>Token impersonation: NewCredentials (logon type 9) on $(win.system.computer) as $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1134</id>
+      <id>T1550</id>
+    </mitre>
+  </rule>
+
+  <!-- Explicit credentials (4648) for a user account.
+       A process started with credentials other than the caller's. Machine
+       accounts ending in $ are excluded because they do this constantly as
+       part of normal service authentication, and that exclusion is what makes
+       the rule usable. -->
+  <rule id="100637" level="8">
+    <field name="win.system.eventID">^4648$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2" negate="yes">\$$</field>
+    <description>Use of explicit credentials: $(win.eventdata.subjectUserName) ran a process as $(win.eventdata.targetUserName) on $(win.system.computer)</description>
+    <mitre>
+      <id>T1134</id>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+</group>
