@@ -230,3 +230,176 @@
   </rule>
 
 </group>
+
+<!-- ============================================================================
+     TIER 1 IMPROVEMENTS — 2026-12-13
+     New rules 100640-100646 close the remaining detection gaps identified in
+     the GOAD engagement review:
+
+       100640  DCSync via replication rights (4662 + replication GUIDs)
+       100641  AS-REP Roasting (4768 with pre-auth type 0)
+       100642  WMI lateral movement (WmiPrvSE spawns shell, Sysmon EID 1)
+       100643  PowerShell script block abuse (EID 4104 with known-bad patterns)
+       100644  Golden/Silver ticket (4769 with RC4 encryption 0x17)
+       100645  DNS exfiltration / C2 beaconing (Sysmon EID 22 volume)
+       100646  Pass-the-Hash NTLM (4624 type 3 NTLM from non-DC source)
+
+     PREREQUISITES
+     ============================================================================
+     100640: auditpol /set /subcategory:"Directory Service Access" /success:enable /failure:enable
+     100641: Kerberos Service Ticket auditing (on by default on DCs).
+     100642: Sysmon ProcessCreate (EID 1) with ParentImage in sysmon-goad.xml.
+     100643: EnableScriptBlockLogging=1 in HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging
+     100644: Existing Kerberos auditing (no additional steps).
+     100645: Sysmon EID 22 DnsQuery collection in sysmon-goad.xml.
+     100646: Logon auditing (on by default).
+
+     TUNING NOTE FOR 100353 (674,657 hits — LDAP noise)
+     ============================================================================
+     Gate rule 100360 currently fires at 200 events in 300 seconds, which
+     catches normal DC traffic. Raise to 500/60 (fast-burst only) in
+     local_rules.xml to suppress false positives without losing real BloodHound.
+     ============================================================================ -->
+
+<group name="windows,dcsync,">
+
+  <!-- DCSync: replication rights used by a non-machine account.
+       IMPORTANT: this does NOT duplicate local_rules.xml rule 100102. That rule
+       already covers the two classic DCSync GUIDs
+       (1131f6aa = Get-Changes, 1131f6ad = Get-Changes-All). Wazuh fires one
+       rule per event, so a rule repeating those GUIDs would be shadowed by
+       100102 and never fire.
+       This rule covers the THIRD replication right,
+       89e95b76 = DS-Replication-Get-Changes-In-Filtered-Set, which 100102 does
+       not match - so the two rules are complementary, not competing.
+       Legitimate DC-to-DC replication uses machine accounts (ending in $);
+       a user account invoking these rights is secretsdump/impacket dcsync.
+       Requires "Directory Service Access" auditing enabled on DCs. -->
+  <rule id="100640" level="15">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.properties" type="pcre2">89e95b76-444d-4c62-991a-0facbeda640c</field>
+    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)\$$</field>
+    <description>DCSync: filtered-set replication right (89e95b76) invoked by non-machine account $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1003.006</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="windows,kerberos_attack,">
+
+  <!-- AS-REP Roasting: Kerberos TGT requested without pre-authentication.
+       Pre-auth type 0 means DONT_REQUIRE_PREAUTH is set on the account,
+       allowing offline cracking of the AS-REP blob without network interaction. -->
+  <rule id="100641" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.preAuthType">^0$</field>
+    <description>AS-REP Roasting: Kerberos TGT requested without pre-auth for $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+  </rule>
+
+  <!-- Golden/Silver ticket: TGS using RC4 (0x17) encryption.
+       Mimikatz golden/silver defaults to RC4 because only the NTLM hash is
+       needed. Legitimate modern domains negotiate AES256 (0x12). An RC4 TGS
+       for a user account is a strong forged-ticket indicator.
+       Machine accounts excluded — they still legitimately use RC4 for old services. -->
+  <rule id="100644" level="14">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <field name="win.eventdata.targetUserName" negate="yes" type="pcre2">(?i)\$$</field>
+    <description>Possible forged ticket: Kerberos TGS for $(win.eventdata.targetUserName) used RC4 (0x17) - possible Golden/Silver ticket</description>
+    <mitre>
+      <id>T1558.001</id>
+      <id>T1558.002</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="windows,wmi_lateral,">
+
+  <!-- WMI lateral movement: interactive shell spawned under WmiPrvSE.
+       wmiexec.py and similar tools have WmiPrvSE.exe invoke cmd/powershell on
+       the target. This parent-child relationship is not normal for legitimate
+       WMI service operations. Chains on Sysmon EID 1 ProcessCreate (sid 61603).
+       If_sid 61603 must exist in deployed Sysmon rules — verify before relying. -->
+  <rule id="100642" level="12">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\WmiPrvSE\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(cmd|powershell|wscript|cscript|mshta|regsvr32|certutil|rundll32)\.exe$</field>
+    <description>WMI lateral movement: $(win.eventdata.image) spawned by WmiPrvSE on $(win.system.computer) - possible wmiexec</description>
+    <mitre>
+      <id>T1047</id>
+      <id>T1021.006</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="windows,powershell_abuse,">
+
+  <!-- PowerShell script block logging: dangerous payload patterns (EID 4104).
+       Script block logging captures the actual PS code even when obfuscated.
+       Patterns cover: IEX cradles, base64 decode, .NET assembly load, Mimikatz
+       invocations, and download stagers. Requires EnableScriptBlockLogging=1. -->
+  <rule id="100643" level="13">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(IEX\s*\(|Invoke-Expression|FromBase64String|System\.Reflection\.Assembly|Invoke-Mimikatz|sekurlsa|lsadump|New-Object\s+Net\.WebClient|DownloadString|Invoke-WebRequest\s+.*-exec|ShellExecute)</field>
+    <description>Suspicious PowerShell script block on $(win.system.computer) - possible in-memory payload or credential theft</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="windows,dns_exfil,">
+
+  <!-- DNS exfiltration / C2 beaconing: 50+ queries in 30s from one process.
+       DNS tunneling (dnscat2, iodine) and automated C2 beaconing produce query
+       rates no legitimate application approaches. Requires Sysmon EID 22 (DnsQuery).
+       Verify that sid 61616 (Sysmon DNS query) exists in deployed rules. -->
+  <rule id="100645" level="12" frequency="50" timeframe="30">
+    <if_matched_sid>61616</if_matched_sid>
+    <same_field>win.eventdata.processId</same_field>
+    <description>DNS exfiltration or C2 beaconing: 50+ DNS queries in 30s from single process on $(win.system.computer)</description>
+    <mitre>
+      <id>T1071.004</id>
+      <id>T1048.003</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="windows,pass_the_hash,">
+
+  <!-- Pass-the-Hash: NTLM network logon (type 3) from a non-DC, non-loopback IP.
+       PtH tools (CrackMapExec, impacket) authenticate over NTLM with a captured
+       hash. Legitimate domain users use Kerberos for network logins; NTLM type 3
+       from an off-domain source is the PtH signature.
+       IP negate: DC IPs 192.168.56.10/11/12 (kingslanding/winterfell/meereen),
+       loopback, and the dash placeholder Wazuh inserts when IP is absent.
+       Adjust if DCs are at different addresses. -->
+  <rule id="100646" level="12">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4624$</field>
+    <field name="win.eventdata.logonType">^3$</field>
+    <field name="win.eventdata.authenticationPackageName" type="pcre2">(?i)^NTLM$</field>
+    <field name="win.eventdata.targetUserName" negate="yes" type="pcre2">(?i)^(ANONYMOUS LOGON|.*\$)$</field>
+    <field name="win.eventdata.ipAddress" negate="yes" type="pcre2">^(192\.168\.56\.(10|11|12)|127\.0\.0\.1|::1|-)$</field>
+    <description>Pass-the-Hash: NTLM network logon (type 3) by $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress) on $(win.system.computer)</description>
+    <mitre>
+      <id>T1550.002</id>
+      <id>T1075</id>
+    </mitre>
+  </rule>
+
+</group>
