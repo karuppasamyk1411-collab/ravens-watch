@@ -330,7 +330,12 @@
        WMI service operations. Chains on Sysmon EID 1 ProcessCreate (sid 61603).
        If_sid 61603 must exist in deployed Sysmon rules — verify before relying. -->
   <rule id="100642" level="12">
-    <if_sid>61603</if_sid>
+    <!-- if_group sysmon_event1, not if_sid 61603. Every rule in the shipped
+         Sysmon ruleset (0800-sysmon_id_1.xml) chains on this group - 42 of
+         them - and chaining on the 61603 rule id did not evaluate. Live test
+         showed the WmiPrvSE-parented cmd.exe reaching Sysmon but producing no
+         Wazuh document at all, i.e. it matched only the level-0 base rule. -->
+    <if_group>sysmon_event1</if_group>
     <field name="win.eventdata.parentImage" type="pcre2">(?i)\\WmiPrvSE\.exe$</field>
     <field name="win.eventdata.image" type="pcre2">(?i)\\(cmd|powershell|wscript|cscript|mshta|regsvr32|certutil|rundll32)\.exe$</field>
     <description>WMI lateral movement: $(win.eventdata.image) spawned by WmiPrvSE on $(win.system.computer) - possible wmiexec</description>
