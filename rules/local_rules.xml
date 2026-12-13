@@ -44,7 +44,7 @@
   <rule id="100102" level="14">
     <if_group>windows_security</if_group>
     <field name="win.system.eventID">^4662$</field>
-    <field name="win.eventdata.properties" type="pcre2">1131f6aa-9c07-11d1-f79f-00c04fc2dcd2|1131f6ad-9c07-11d1-f79f-00c04fc2dcd2</field>
+    <field name="win.eventdata.properties" type="pcre2">1131f6aa-9c07-11d1-f79f-00c04fc2dcd2|1131f6ad-9c07-11d1-f79f-00c04fc2dcd2|89e95b76-444d-4c62-991a-0facbeda640c</field>
     <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">\$$</field>
     <description>DCSync: directory replication rights used by $(win.eventdata.subjectUserName)</description>
     <mitre>
@@ -964,6 +964,15 @@
     <mitre>
       <id>T1070.006</id>
     </mitre>
+  </rule>
+
+  <!-- False-positive whitelist: the agent rewriting its own tmp/status files
+       looks like timestomping to 100218. Added live on the manager
+       2026-12-08 and back-filled here so the repo matches the deployment. -->
+  <rule id="100490" level="1">
+    <if_sid>100218</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)wazuh-agent\.exe$</field>
+    <description>Whitelist FP: wazuh-agent.exe modifying its own tmp/status files (not timestomping)</description>
   </rule>
 
   <!-- Event log cleared (System/Security/Application) -->

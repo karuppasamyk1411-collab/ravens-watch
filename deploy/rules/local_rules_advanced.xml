@@ -261,32 +261,16 @@
      local_rules.xml to suppress false positives without losing real BloodHound.
      ============================================================================ -->
 
-<group name="windows,dcsync,">
+<!-- Rule 100640 (DCSync filtered-set 89e95b76) was retired 2026-12-13.
+     The filtered-set GUID never appeared in the GOAD corpus (0 hits across every
+     4662 event); standard tools (secretsdump, Mimikatz lsadump::dcsync) only
+     request 1131f6aa / 1131f6ad. The third GUID was folded into rule 100102's
+     regex in local_rules.xml instead.
 
-  <!-- DCSync: replication rights used by a non-machine account.
-       IMPORTANT: this does NOT duplicate local_rules.xml rule 100102. That rule
-       already covers the two classic DCSync GUIDs
-       (1131f6aa = Get-Changes, 1131f6ad = Get-Changes-All). Wazuh fires one
-       rule per event, so a rule repeating those GUIDs would be shadowed by
-       100102 and never fire.
-       This rule covers the THIRD replication right,
-       89e95b76 = DS-Replication-Get-Changes-In-Filtered-Set, which 100102 does
-       not match - so the two rules are complementary, not competing.
-       Legitimate DC-to-DC replication uses machine accounts (ending in $);
-       a user account invoking these rights is secretsdump/impacket dcsync.
-       Requires "Directory Service Access" auditing enabled on DCs. -->
-  <rule id="100640" level="15">
-    <if_group>windows_security</if_group>
-    <field name="win.system.eventID">^4662$</field>
-    <field name="win.eventdata.properties" type="pcre2">89e95b76-444d-4c62-991a-0facbeda640c</field>
-    <field name="win.eventdata.subjectUserName" negate="yes" type="pcre2">(?i)\$$</field>
-    <description>DCSync: filtered-set replication right (89e95b76) invoked by non-machine account $(win.eventdata.subjectUserName)</description>
-    <mitre>
-      <id>T1003.006</id>
-    </mitre>
-  </rule>
-
-</group>
+     Its <group name="windows,dcsync,"> wrapper was removed as well: Wazuh
+     refuses to load a file containing a group with no rules
+     ("ERROR: Group 'group' without any rule"), which takes the whole manager
+     down. A retired rule must not leave an empty group behind. -->
 
 <group name="windows,kerberos_attack,">
 
@@ -327,15 +311,17 @@
   <!-- WMI lateral movement: interactive shell spawned under WmiPrvSE.
        wmiexec.py and similar tools have WmiPrvSE.exe invoke cmd/powershell on
        the target. This parent-child relationship is not normal for legitimate
-       WMI service operations. Chains on Sysmon EID 1 ProcessCreate (sid 61603).
-       If_sid 61603 must exist in deployed Sysmon rules — verify before relying. -->
+       WMI service operations.
+       STANDALONE (no if_sid/if_group chain): live testing showed that the
+       WmiPrvSE-parented cmd.exe event reaches analysisd but sets NO rule group
+       (not even sysmon_event1), so both if_sid:61603 and if_group:sysmon_event1
+       chains fired 0 times. Shipped rules 92052 and 100698 (temporary diagnostic)
+       using sysmon_event1 also fired 0 times on this specific parent-child pair
+       while firing normally for svchost-parented cmd.exe. Root cause unknown.
+       Because nothing else matches this event, a standalone rule wins directly. -->
   <rule id="100642" level="12">
-    <!-- if_group sysmon_event1, not if_sid 61603. Every rule in the shipped
-         Sysmon ruleset (0800-sysmon_id_1.xml) chains on this group - 42 of
-         them - and chaining on the 61603 rule id did not evaluate. Live test
-         showed the WmiPrvSE-parented cmd.exe reaching Sysmon but producing no
-         Wazuh document at all, i.e. it matched only the level-0 base rule. -->
-    <if_group>sysmon_event1</if_group>
+    <decoded_as>windows_eventchannel</decoded_as>
+    <field name="win.system.eventID">^1$</field>
     <field name="win.eventdata.parentImage" type="pcre2">(?i)\\WmiPrvSE\.exe$</field>
     <field name="win.eventdata.image" type="pcre2">(?i)\\(cmd|powershell|wscript|cscript|mshta|regsvr32|certutil|rundll32)\.exe$</field>
     <description>WMI lateral movement: $(win.eventdata.image) spawned by WmiPrvSE on $(win.system.computer) - possible wmiexec</description>

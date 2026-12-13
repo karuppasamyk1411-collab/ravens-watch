@@ -1,10 +1,78 @@
 <group name="goad,windows,soc,phase14">
+
+  <!-- Mimikatz command-line detection.
+
+       HISTORY: this was originally ONE rule with a six-way alternation:
+           <field name="win.eventdata.commandLine">mimikatz|sekurlsa|lsadump|kerberos::ptt|wce\.exe|pwdump</field>
+       plus <if_group>windows</if_group>.
+
+       Measured on this manager (Wazuh 4.14.10, 10 GB guest):
+         - alternation + if_group windows : loads, but analysisd RSS 6,235,912 KB
+                                            (~6.2 GB, 61% of RAM), available 326 MB
+         - split into 6 literal rules     : 100620 crosses the 81.4M warning,
+                                            100621 aborts at the 130.3M limit
+       The base ruleset already occupies ~81M of the ~130M node ceiling, so any
+       rule parented on the whole "windows" group tips it over.
+
+       FIX, two parts:
+         1. <if_sid>61603</if_sid> instead of <if_group>windows</if_group>.
+            61603 is the single Sysmon Event 1 (process creation) parent rule.
+            Anchoring to one parent avoids the multiplicative cost of being a
+            child of every rule in the "windows" group.
+         2. One literal per rule instead of a six-way alternation, so each rule
+            builds a short chain rather than millions of alternation branches.
+
+       Wazuh fires one rule per event, so a command line containing several
+       keywords reports the first match - fine, since all six are level 15 and
+       mean the same thing. Rule 100620 keeps the mimikatz keyword so existing
+       dashboards and scorecards referencing 100620 keep working. -->
+
   <rule id="100620" level="15">
-    <if_group>windows</if_group>
-    <field name="win.system.eventID">^1$</field>
-    <field name="win.eventdata.commandLine">mimikatz|sekurlsa|lsadump|kerberos::ptt|wce\.exe|pwdump</field>
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.commandLine">mimikatz</field>
     <description>CRITICAL: Mimikatz command line detected (T1003.001)</description>
     <group>attack,credential_access,mimikatz,T1003,critical</group>
     <mitre><id>T1003.001</id></mitre>
   </rule>
+
+  <rule id="100621" level="15">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.commandLine">sekurlsa</field>
+    <description>CRITICAL: Mimikatz sekurlsa module invoked - credential dumping (T1003.001)</description>
+    <group>attack,credential_access,mimikatz,T1003,critical</group>
+    <mitre><id>T1003.001</id></mitre>
+  </rule>
+
+  <rule id="100622" level="15">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.commandLine">lsadump</field>
+    <description>CRITICAL: Mimikatz lsadump module invoked - DCSync/SAM dumping (T1003.006)</description>
+    <group>attack,credential_access,mimikatz,T1003,critical</group>
+    <mitre><id>T1003.006</id></mitre>
+  </rule>
+
+  <rule id="100623" level="15">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.commandLine">kerberos::ptt</field>
+    <description>CRITICAL: Mimikatz kerberos::ptt invoked - pass-the-ticket (T1550.003)</description>
+    <group>attack,lateral_movement,mimikatz,T1550,critical</group>
+    <mitre><id>T1550.003</id></mitre>
+  </rule>
+
+  <rule id="100624" level="15">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.commandLine">wce.exe</field>
+    <description>CRITICAL: WCE invoked - Windows Credential Editor credential dumping (T1003.001)</description>
+    <group>attack,credential_access,T1003,critical</group>
+    <mitre><id>T1003.001</id></mitre>
+  </rule>
+
+  <rule id="100625" level="15">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.commandLine">pwdump</field>
+    <description>CRITICAL: pwdump invoked - SAM credential extraction (T1003.002)</description>
+    <group>attack,credential_access,T1003,critical</group>
+    <mitre><id>T1003.002</id></mitre>
+  </rule>
+
 </group>
