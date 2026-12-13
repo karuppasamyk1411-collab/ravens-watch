@@ -88,7 +88,15 @@
         <!-- Build/agent noise on this estate -->
         <Image condition="end with">\WmiPrvSE.exe</Image>
         <Image condition="end with">\conhost.exe</Image>
-        <Image condition="end with">\cmd.exe</Image>
+        <!-- cmd.exe is NOT excluded. It used to be, and that silently disabled
+             WMI lateral-movement detection: the cmd.exe that WmiPrvSE.exe
+             spawns over Win32_Process.Create carries ParentImage=WmiPrvSE.exe,
+             and excluding Image=\cmd.exe dropped it before Wazuh ever saw it.
+             Rule 100642 could not fire no matter how it was written.
+             Cost: every cmd.exe on the estate is now collected. Measured rate
+             on a GOAD server was ~3 ProcessCreate events per 10 minutes, so
+             this is affordable; revisit if cmd.exe becomes the top talker and
+             narrow by CommandLine instead of by Image. -->
         <CommandLine condition="contains any">\Windows\Temp\Setup\</CommandLine>
       </ProcessCreate>
     </RuleGroup>
