@@ -32,34 +32,49 @@
      telemetry exists. Rules 100636 and 100637 need only Logon auditing, which
      is on by default.
 
-     VERIFICATION STATUS (2026-12-12)
+     VERIFICATION STATUS (2026-12-13)
      ============================================================================
      Rule logic: all 8 rules plus 3 negative controls pass wazuh-logtest
      (10/10 cases). Negative controls confirm the exclusions work: C$ from
      127.0.0.1 does not match 100633, lsass access from svchost.exe does not
      match 100635, and a machine-account 4648 does not match 100637.
 
-     Live end-to-end on a real Windows Server 2019 agent (agent RULETEST):
-       100635  3 hits - DETECTED. Powershell.exe opened lsass with 0x1fffff;
-               alert level 14 with the correct MITRE mapping. The agent's own
-               wazuh-agent.exe opens lsass with 0x1fffff constantly, so it is
-               excluded or this rule self-fires - found by live test.
-       100632-100634  0 hits. 194 genuine 5145 events were generated on the
-               host with Detailed File Share auditing enabled, and NONE reached
-               alerting: the index contains zero 5145 alerts for that agent.
-               The prerequisite is not sufficient; 5145 forwarding needs further
-               investigation before these three can be called operational.
-       100630-100631  0 hits - no Certificate Authority exists in this lab, so
+     Live end-to-end against the real GOAD lab (castelblack, 192.168.56.22,
+     accessed over SMB from 192.168.56.1), hit counts read from the index:
+       100632   3 hits  DETECTED  SMBExec __output written to ADMIN$
+       100633 220 hits  DETECTED  administrative share C$ accessed off-box
+       100634  12 hits  DETECTED  10+ admin-share paths in 60s from one IP
+       100635   3 hits  DETECTED  powershell.exe held a 0x1fffff lsass handle
+       100630/100631  0 hits - no Certificate Authority exists in this lab, so
                4887 was never emitted. Verified by logtest only.
-       100636-100637  0 hits - no logon type 9 or user 4648 was generated in
-               the test window. Verified by logtest only.
+       100636/100637  0 hits - no logon type 9 or user 4648 was generated.
+               Verified by logtest only.
 
-     SHADOWING - learned the hard way
+     THREE DEFECTS FOUND BY LIVE TESTING - all three silently disabled rules
+     ============================================================================
+     1. MISSING RULE-BRANCH CHAINING (this was the "5145 never arrives"
+        red herring). 5145 events were arriving all along. Rules without
+        <if_group>windows_security</if_group> are never evaluated against
+        Security-channel events, so 100630-100633, 100636 and 100637 fired
+        zero times no matter what the traffic was. Rule 100131 in
+        local_rules.xml works precisely because it carries that if_group.
+        All six now chain on it. This is the single most important thing to
+        know about writing Windows rules here.
+
+     2. FIELD NAME CASING. The decoder produces relativeTargetName (capital T).
+        The rule used relativetargetname, so 100632 could never match.
+
+     3. same_source_ip DOES NOT WORK ON WINDOWS EVENTS. It correlates on the
+        srcip field, which eventchannel events do not populate. 100634 stayed
+        at 0 even with 110 x 100633 in 0.7 seconds. It now uses
+        <same_field>win.eventdata.ipAddress</same_field> and fires.
+
+     SHADOWING (also learned live)
      Wazuh fires exactly ONE rule per event. 100635 first shipped as an
      independent rule and produced 0 alerts while pre-existing rule 100197
      consumed all 11 matching Sysmon EID 10 events. It now chains via
-     <if_sid>100197</if_sid> and fires. Any future rule here that competes with
-     a broad pre-existing rule must use if_sid rather than stand alone.
+     <if_sid>100197</if_sid>. Any rule here that competes with a broad
+     pre-existing rule must use if_sid rather than stand alone.
      ============================================================================ -->
 
 <group name="windows,adcs_esc8,">
@@ -69,6 +84,7 @@
        On its own this is normal PKI operation, so the level is low. It exists
        so that issuance from an unexpected requester is visible at all. -->
   <rule id="100630" level="4">
+    <if_group>windows_security</if_group>
     <field name="win.system.eventID">^4887$</field>
     <field name="win.system.channel">^Security$</field>
     <description>ADCS: certificate issued by CA to requester $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress)</description>
@@ -84,6 +100,7 @@
        machine accounts keeps every user enrolment out of the feed, which is
        what makes this rule usable at level 12. -->
   <rule id="100631" level="12">
+    <if_group>windows_security</if_group>
     <field name="win.system.eventID">^4887$</field>
     <field name="win.system.channel">^Security$</field>
     <field name="win.eventdata.subjectUserName" type="pcre2">(?i)\$$</field>
@@ -105,10 +122,11 @@
        detection available from Windows telemetry alone.
        Requires Detailed File Share auditing (see header). -->
   <rule id="100632" level="13">
+    <if_group>windows_security</if_group>
     <field name="win.system.eventID">^5145$</field>
     <field name="win.eventdata.shareName" type="pcre2">(?i)\\ADMIN\$$</field>
-    <field name="win.eventdata.relativetargetname" type="pcre2">^__</field>
-    <description>SMBExec: output file $(win.eventdata.relativetargetname) written to ADMIN$ on $(win.system.computer) by $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress)</description>
+    <field name="win.eventdata.relativeTargetName" type="pcre2">^__</field>
+    <description>SMBExec: output file $(win.eventdata.relativeTargetName) written to ADMIN$ on $(win.system.computer) by $(win.eventdata.subjectUserName) from $(win.eventdata.ipAddress)</description>
     <mitre>
       <id>T1021.002</id>
       <id>T1569.002</id>
@@ -122,6 +140,7 @@
        Level 10: suspicious but not conclusive. An administrator using
        \\host\C$ is routine, an unprivileged account doing it is not. -->
   <rule id="100633" level="10">
+    <if_group>windows_security</if_group>
     <field name="win.system.eventID">^5145$</field>
     <field name="win.eventdata.shareName" type="pcre2">(?i)\\(C|ADMIN|D)\$$</field>
     <field name="win.eventdata.ipAddress" type="pcre2" negate="yes">^(127\.0\.0\.1|::1|-)$</field>
@@ -139,7 +158,11 @@
        count, which keeps a file server's normal SMB chatter out of the chain. -->
   <rule id="100634" level="12" frequency="10" timeframe="60">
     <if_matched_sid>100633</if_matched_sid>
-    <same_source_ip />
+    <!-- same_source_ip correlates on the srcip field, which Windows
+         eventchannel events do NOT populate - with it the rule never fires
+         (verified: 110 x 100633 in 0.7s produced 0 x 100634). Correlate on the
+         Windows field instead. -->
+    <same_field>win.eventdata.ipAddress</same_field>
     <description>CRITICAL: SMB enumeration - $(win.eventdata.ipAddress) accessed 10 or more administrative share paths in 60s on $(win.system.computer)</description>
     <mitre>
       <id>T1135</id>
@@ -180,6 +203,7 @@
        the network. On a server this is almost always tooling: nobody runs
        /netonly interactively on a domain controller. -->
   <rule id="100636" level="10">
+    <if_group>windows_security</if_group>
     <field name="win.system.eventID">^4624$</field>
     <field name="win.eventdata.logonType">^9$</field>
     <description>Token impersonation: NewCredentials (logon type 9) on $(win.system.computer) as $(win.eventdata.targetUserName) from $(win.eventdata.ipAddress)</description>
@@ -195,6 +219,7 @@
        part of normal service authentication, and that exclusion is what makes
        the rule usable. -->
   <rule id="100637" level="8">
+    <if_group>windows_security</if_group>
     <field name="win.system.eventID">^4648$</field>
     <field name="win.eventdata.targetUserName" type="pcre2" negate="yes">\$$</field>
     <description>Use of explicit credentials: $(win.eventdata.subjectUserName) ran a process as $(win.eventdata.targetUserName) on $(win.system.computer)</description>
