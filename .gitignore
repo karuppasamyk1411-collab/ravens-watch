@@ -121,3 +121,9 @@ core.*
 !deploy/windows/dist/wazuh-autodeploy-setup.exe
 !deploy/linux/dist/
 !deploy/linux/dist/*.deb
+
+# ----------------------------------------------------------- rendered docs ---
+# Markdown is the source of truth; PDFs are build output from
+# tools/render_pdfs.py (markdown -> HTML -> Chrome Page.printToPDF).
+# Rendered PDFs are collected in E:\Chain of Attack, not committed here.
+*.pdf
