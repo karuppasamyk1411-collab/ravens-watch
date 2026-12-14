@@ -1,5 +1,6 @@
 {
-  "name": "tests",
+  "name": "ravens-watch-tests",
+  "private": true,
   "version": "1.0.0",
   "description": "",
   "main": "index.js",

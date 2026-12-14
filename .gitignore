@@ -115,10 +115,12 @@ core.*
 .cache/
 
 # ------------------------------------------------------------ installers -----
-# The dist/ rule above deliberately ignores build output everywhere else, but
-# the two agent installers are released artefacts and are committed on purpose.
-!deploy/windows/dist/
-!deploy/windows/dist/wazuh-autodeploy-setup.exe
+# The dist/ rule above deliberately ignores build output everywhere else. The
+# Linux .deb IS committed: it is a released artefact and it is small.
+# The Windows .exe is NOT committed. The build that used to ship here embedded a
+# wazuh-deploy.ps1 using `msiexec /l*v`, which wrote the enrollment password in
+# plaintext to %TEMP%\wazuh-deploy.log. Build it from source with Inno Setup 6
+# (see deploy/README.md) and rebuild after any wazuh-deploy.ps1 change.
 !deploy/linux/dist/
 !deploy/linux/dist/*.deb
 

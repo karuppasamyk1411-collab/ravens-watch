@@ -29,6 +29,12 @@ iscc wazuh-autodeploy.iss
 
 Output lands in `windows\dist\wazuh-autodeploy-setup.exe`. Requires Inno Setup 6.
 
+**No prebuilt Windows binary is shipped in this repository — build it yourself.**
+An earlier build was committed and later found to embed a `wazuh-deploy.ps1` that
+passed `msiexec /l*v`, which writes the enrollment password in plaintext to
+`%TEMP%\wazuh-deploy.log`. The sources here are fixed; any artefact older than that
+fix is not, and a stale installer looks identical to a good one.
+
 The installer needs **Sysmon 15.22 or newer**, because `sysmon-goad.xml` declares
 `schemaversion="4.91"`. Sysmon refuses to load a config whose schema version is
 newer than the binary supports. If you are on an older Sysmon, change the

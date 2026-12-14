@@ -67,13 +67,13 @@ INSTALLED=$(du -sk "$BUILD" --exclude=DEBIAN | cut -f1)
 chmod 0644 "$BUILD/DEBIAN/control" "$BUILD/DEBIAN/conffiles"
 chmod 0644 "$BUILD/etc/wazuh-autodeploy/autodeploy.conf"
 
-# Ownership: dpkg-deb records the archive's owner as root regardless, and the
-# build runs as vagrant. Only chown when actually root, so the build is not
-# aborted by an expected permission denial.
+# Ownership: --root-owner-group forces root/root inside the archive regardless
+# of who runs the build. Plain `dpkg-deb --build` as a normal user records the
+# BUILDER's uid/gid instead - the previous artefact shipped vagrant/vagrant, so
+# its files would extract owned by that user on the target host. The chown below
+# is only belt-and-braces for the staging tree when running as root.
 if [ "$(id -u)" -eq 0 ]; then
     chown -R root:root "$BUILD"
-else
-    echo "  (not root - skipping chown; dpkg-deb will record root ownership)"
 fi
 
 echo "=== lint postinst/prerm ==="
@@ -81,7 +81,7 @@ bash -n "$BUILD/DEBIAN/postinst" && echo "  postinst syntax OK"
 bash -n "$BUILD/DEBIAN/prerm"    && echo "  prerm syntax OK"
 
 echo "=== build ==="
-dpkg-deb --build "$BUILD" "$DEB"
+dpkg-deb --build --root-owner-group "$BUILD" "$DEB"
 echo
 ls -lh "$DEB"
 echo
