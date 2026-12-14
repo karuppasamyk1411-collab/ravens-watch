@@ -418,7 +418,9 @@ sleep 60; sudo /var/ossec/bin/wazuh-control status | grep analysisd
 `local_rules_canary.xml` ships as `local_rules_canary.xml.disabled` (active-response path
 test) and is **not** part of the 197 — a plain `cp rules/*.xml` skips it.
 
-**ID range in use: `100101 – 100499`.** Pick a free ID in that range.
+**ID range in use: `100101 – 100625`** across `rules/`. The optional
+`deploy/rules/local_rules_advanced.xml` extends that to `100646`; pick a free ID above
+`100646` to avoid a collision whichever set is deployed.
 
 ## 6.2 Rule anatomy
 

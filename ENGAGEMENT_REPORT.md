@@ -48,6 +48,14 @@ Campaign re-run 2026-12-01/02 via `wazuh_eval.py` against a 45-row `tests.csv`. 
 | F1 | 79.4% |
 | Accuracy | 67.5% |
 
+> **Superseded by the 42-row export.** The table above is the earlier scored set:
+> 25 + 5 + 8 + 2 = **40** rows. `evidence/rows.json` scores **42** and derives
+> **TP 27 / FN 5 / FP 9 / TN 1**; `TECHNICAL-WRITEUP.md` records the change itself
+> ("FP 8 to 9, TN 2 to 1"), and `README.md` reproduces that `Counter`. Recall on the
+> later set is **84.4% (27/32)** — the figure the engagement published. This table is
+> left unchanged as the engagement-time record rather than rewritten; the README is
+> the current result, not the other way round.
+
 **On the 80% FPR.** Eight of ten benign techniques trip their own watch-list rule. The rules are written to be maximally sensitive on behaviours that are suspicious in a DC context, and the lab's benign baseline includes activity that legitimately resembles attack traffic. This is a design position, not an accident: for a range whose purpose is finding the edges of coverage, a quiet false-positive rate would mean the watch-list was not watching. It would be the wrong setting for production.
 
 **On rule 100353.** This single LDAP rule produces ~988 false alerts per hour with no attacker present on the network, and accounts for 78% of all DC custom-alert volume. It cannot simply be re-graded to level 0, because rule 100354 (the LDAP flood detector) depends on it. It is the largest single quality defect in the ruleset and is carried as an open item.
@@ -56,7 +64,14 @@ Campaign re-run 2026-12-01/02 via `wazuh_eval.py` against a 45-row `tests.csv`. 
 
 ## Ruleset composition
 
-197 custom rules across 13 files. 149 rules are level 10+ (76% actionable). 89 proven fired, 95 never fired.
+**As of 2026-12-14: 197 rules** across 13 files, of which **149 are level 10+ (76%
+actionable)**. The engagement-time measurement recorded 89 proven fired and 95 never fired.
+
+> An earlier revision of this paragraph read "103 rules are level 10+ (54% actionable)".
+> That 103 is the **never-fired** count from the 191-rule snapshot — 103 of 191 = 53.9% —
+> so the never-fired figure was being used as if it were the level-10+ figure. The two
+> are unrelated. Re-derive 149 with
+> `grep -h '<rule ' rules/*.xml | grep -c 'level="[1-9][0-9]"'`.
 
 | File | Rules | Purpose |
 |---|---:|---|
