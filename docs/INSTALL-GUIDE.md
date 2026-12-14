@@ -388,6 +388,8 @@ path — either works on 4.14.10.
 | Rule tree under limit | `-t` → no `Ruleset loading aborted` | ✅ / ❌ |
 | analysisd running after restart | `wazuh-control status \| grep analysisd` | ✅ / ❌ |
 | `logall` off, `logall_json` on | `grep -E '<logall' /var/ossec/etc/ossec.conf` | ✅ / ❌ |
+| Filebeat ships the archives | `grep -A5 'archives' /etc/filebeat/filebeat.yml` → `enabled: true` | ✅ / ❌ |
+| Archives index is non-empty | `curl … /wazuh-archives-4.x-*/_count` → count > 0 | ✅ / ❌ |
 | ISM attached to live indices | `_ism/explain/wazuh-alerts-4.x-*` | ✅ / ❌ |
 | Dashboard reachable | browse `https://192.168.56.50` | ✅ / ❌ |
 

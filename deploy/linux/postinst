@@ -117,11 +117,14 @@ else die "unsupported distro"; fi
 # ── idempotence: bail out if the target version is already installed ──────
 # This unit is WantedBy=multi-user.target and was enabled by the package
 # postinst, so without a guard it reinstalls the agent on EVERY boot.
+# Exact comparison, not a prefix match: "^4.14.10" would also accept 4.14.100.
+# Debian's ${Version} carries the revision (4.14.10-1); rpm's %{VERSION} does not,
+# so the revision is only appended on the Debian side.
 already_installed() {
   if [ "$FAMILY" = debian ]; then
-    dpkg-query -W -f='${Version}' wazuh-agent 2>/dev/null | grep -q "^${AGENT_VERSION}"
+    [ "$(dpkg-query -W -f='${Version}' wazuh-agent 2>/dev/null)" = "${AGENT_VERSION}-1" ]
   else
-    rpm -q --qf '%{VERSION}' wazuh-agent 2>/dev/null | grep -q "^${AGENT_VERSION}"
+    [ "$(rpm -q --qf '%{VERSION}' wazuh-agent 2>/dev/null)" = "${AGENT_VERSION}" ]
   fi
 }
 if already_installed; then
