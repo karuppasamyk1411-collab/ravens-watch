@@ -24,8 +24,10 @@ copied from vendor defaults. Where a figure is environment-specific it is marked
 **8 GB is a functional requirement, not a comfort margin.** Wazuh's analysisd allocates 40%
 of physical RAM to the rule tree at 32 bytes per node. On the 5.9 GB VM this lab actually
 runs on, the ceiling is **77,614,848 nodes** and the warning line is **48,509,280**. The
-current rule set sits above the warning line. On 8 GB both thresholds roughly double and
-the warning clears.
+current rule set sits above the warning line. Moving to 8 GB raises both thresholds by
+**~1.4×** (8 / 5.9 = 1.36): the warning line to ~67M nodes and the limit to ~107M nodes.
+Whether the current rule tree clears the warning depends on how far it currently exceeds
+48.5M — check with `wazuh-analysisd -t` (§6), do not assume it clears.
 
 ### Software
 
@@ -34,7 +36,7 @@ the warning clears.
 | VirtualBox | 6.1+ | Create the host-only adapter **before** the first `vagrant up` |
 | Vagrant | 2.3+ | |
 | Ubuntu 22.04 LTS | any | For the Wazuh VM |
-| Python | 3.6+ | Only for `wazuh_eval.py`, and only on the machine that runs it |
+| Python | 3.7+ | Only for `wazuh_eval.py`, and only on the machine that runs it (`datetime.fromisoformat` needs 3.7) |
 
 ### Network
 
@@ -75,6 +77,14 @@ sudo bash wazuh-install.sh -a -v 4.14.10
 ```
 
 This installs and starts `wazuh-indexer`, `wazuh-manager`, `wazuh-dashboard` and `filebeat`.
+
+> **`-v` sets verbose output, not the version.** The script's version comes from the URL it
+> was downloaded from (`/4.14/` pins major.minor only), so the patch version depends on when
+> you downloaded it. Confirm what actually got installed:
+>
+> ```bash
+> sudo /var/ossec/bin/wazuh-control info | grep version
+> ```
 
 ### Load the indexer credential once
 
@@ -121,6 +131,25 @@ That combination is correct — plaintext off, JSON archives on.
 > 11.25 → 1,017 MB, 12.04 → 1.1 GB), so ~7 GB/week. A 60 GB volume has room; a 40 GB one
 > does not.
 
+### Confirm Filebeat is shipping the archives
+
+`logall_json` only writes `archives.json` **on disk**. Filebeat has to be told to ship that
+file, or nothing ever reaches `wazuh-archives-*` and every archives-based check in §5 and §8
+returns 0 on a fresh install.
+
+```bash
+grep -A5 'archives' /etc/filebeat/filebeat.yml
+# enabled: true is required under the archives section
+```
+
+The archives input must read `/var/ossec/logs/archives/archives.json` and carry
+`json.message_key: message` plus the same pipeline as the alerts input. After editing:
+
+```bash
+sudo filebeat test config
+sudo systemctl restart filebeat
+```
+
 ---
 
 ## 4. Windows Agent on KINGSLANDING
@@ -154,11 +183,20 @@ wrong TN during evaluation before it was found.
 > shared `agent.conf`.**
 >
 > On this deployment `/var/ossec/etc/shared/default/agent.conf` contains only stub comments
-> and has no query block at all. Editing it will change nothing. The file to edit is:
+> and has no query block at all. Editing that stub by hand changes nothing. The file to edit
+> is:
 >
 > ```
 > C:\Program Files (x86)\ossec-agent\ossec.conf
 > ```
+>
+> **Exception — the repo ships a real one.** `deploy/agent.conf` is not a stub: it carries
+> the full seven-channel policy including a Security `<query>` of
+> `Event/System[EventID != 5156]`, which keeps 5140/5145. Nothing installs it automatically,
+> so this warning holds until an administrator deliberately copies it to
+> `/var/ossec/etc/shared/default/agent.conf`. Once installed, the shared copy wins over the
+> agent's local entries for a duplicate `<location>` — which is exactly how you would fix the
+> exclusion centrally instead of host by host.
 
 Edit the DC's local `ossec.conf`, delete the `EventID != 5140` / `EventID != 5145` clauses
 from the Security channel `<query>`, then:
@@ -173,10 +211,13 @@ Verify (§8) that 5140 and 5145 now appear in the archives index.
 
 ## 5. Sysmon
 
-Install Sysmon with a configuration that emits every EID the rule set depends on:
+Install Sysmon with the configuration that ships in this repository —
+`deploy/windows/sysmon-goad.xml`. (`sysmonconfig.xml` appears in older notes and is **not**
+a file in this repo; substituting an upstream default config silently drops whole event
+classes.)
 
 ```powershell
-.\Sysmon64.exe -accepteula -i sysmonconfig.xml
+.\Sysmon64.exe -accepteula -i sysmon-goad.xml
 Get-Service Sysmon64
 ```
 
@@ -204,6 +245,13 @@ The rule set references these Sysmon groups, ordered by how many rules depend on
 > heavily used group here (13 rules) and is easy to disable by leaving file-create events
 > out of the config. Missing EIDs do not error — the dependent rules just never fire.
 
+Confirm which event types are actually active on the host, rather than assuming the file
+was applied:
+
+```powershell
+Sysmon64.exe -c
+```
+
 Confirm Sysmon events are arriving:
 
 ```bash
@@ -228,7 +276,7 @@ sudo chown root:wazuh /var/ossec/etc/rules/*.xml
 sudo chmod 640 /var/ossec/etc/rules/*.xml
 ```
 
-The set totals **191 rules** across those 13 files.
+The set totals **197 rules** across those 13 files.
 
 ### Validate before restarting
 
@@ -277,7 +325,7 @@ sudo grep -a 'Ruleset loading' /var/ossec/logs/ossec.log | tail -3
 
 ## 7. Index Retention (ISM)
 
-Disk fills faster than expected: the volume is at **80% (47 GB of 61 GB)** with archives
+Disk fills faster than expected: the volume is at **77% (47 GB of 61 GB)** with archives
 growing ~1 GB/day. Retention is not optional.
 
 The deployment already has two policies:
@@ -299,13 +347,24 @@ curl -sk -u "$CRED" 'https://localhost:9200/_plugins/_ism/explain/wazuh-archives
 > `wazuh-archives-4.x-2026.11.24` and `…2026.11.25` both report `policy=None`.
 >
 > For campaign evidence that must survive, that is the desired state — leave them detached.
-> For anything that should age out, attach explicitly:
+>
+> **Do not attach this policy to indices that hold campaign or evaluation evidence.** Leave
+> those detached (`policy_id: null`). Check `_ism/explain` before running anything here.
+>
+> For anything that should age out, attach explicitly — and scope the pattern to indices
+> created **after** the campaign. The 2–5 December evaluation data lives in
+> `wazuh-archives-4.x-2026.12.*`; attaching to that whole glob starts deleting it around
+> 16–19 December:
 >
 > ```bash
+> # post-campaign indices only (20 Dec onward) - NOT the whole 2026.12.* glob
 > curl -sk -u "$CRED" -X POST \
->   'https://localhost:9200/_plugins/_ism/add/wazuh-archives-4.x-2026.12.*' \
+>   'https://localhost:9200/_plugins/_ism/add/wazuh-archives-4.x-2026.12.{20..31}*' \
 >   -H 'Content-Type: application/json' -d '{"policy_id": "wazuh-archives-14d"}'
 > ```
+>
+> `{20..31}` is shell brace expansion. If your shell passes it through literally, issue the
+> request unquoted or send one request per index.
 
 The ISM plugin answers on both `_plugins/_ism/...` and the legacy `_opendistro/_ism/...`
 path — either works on 4.14.10.
@@ -366,7 +425,7 @@ accounts are in [`ENGAGEMENT-DOCUMENTATION.md`](./ENGAGEMENT-DOCUMENTATION.md) �
 | `curl` to `:9200` returns 401 | No `-u "$CRED"` | Every indexer call needs it |
 | Cluster stuck yellow | Single node, replica shards unassignable | Expected — do not block on green |
 | Agent active, zero custom alerts | 5140/5145 exclusion in the DC's local `ossec.conf` | Remove the clauses, `Restart-Service WazuhSvc` |
-| Sysmon rules never fire | Config omits EID 11 (or 3/8/13/15/19–21) | Add those EIDs to `sysmonconfig.xml` |
+| Sysmon rules never fire | Config omits EID 11 (or 3/8/13/15/19–21) | Add those EIDs to `sysmon-goad.xml`, re-apply, then confirm with `Sysmon64.exe -c` |
 | Archives queries return 0 | Flat `win.system.*` field path | Use `data.win.system.*` |
 | Disk >95%, indexer read-only | Retention not attached to indices created earlier | Attach ISM; delete old indices to free space |
 | Dashboard unreachable | Wrong start order | indexer → manager → filebeat → dashboard |

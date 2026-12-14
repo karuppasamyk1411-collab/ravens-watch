@@ -114,6 +114,22 @@ if   [ -f /etc/debian_version ]; then FAMILY=debian
 elif [ -f /etc/redhat-release ]; then FAMILY=rhel
 else die "unsupported distro"; fi
 
+# ── idempotence: bail out if the target version is already installed ──────
+# This unit is WantedBy=multi-user.target and was enabled by the package
+# postinst, so without a guard it reinstalls the agent on EVERY boot.
+already_installed() {
+  if [ "$FAMILY" = debian ]; then
+    dpkg-query -W -f='${Version}' wazuh-agent 2>/dev/null | grep -q "^${AGENT_VERSION}"
+  else
+    rpm -q --qf '%{VERSION}' wazuh-agent 2>/dev/null | grep -q "^${AGENT_VERSION}"
+  fi
+}
+if already_installed; then
+  log "wazuh-agent ${AGENT_VERSION} already installed - nothing to do"
+  systemctl disable wazuh-autodeploy-install.service >/dev/null 2>&1 || true
+  exit 0
+fi
+
 # ── obtain the agent package: local pool first (offline), repo second ─────
 POOL="http://${MANAGER_IP}/pool/wazuh-agent_${AGENT_VERSION}-1_amd64.deb"
 TMPDEB="$CACHE/wazuh-agent_${AGENT_VERSION}_amd64.deb"
@@ -187,11 +203,26 @@ if [ "$GOT" -eq 1 ]; then
   }
 else
   log "installing from repository"
+  # PINNED ON PURPOSE. An unpinned `apt-get install wazuh-agent` picks whatever
+  # the repo currently serves, and the Wazuh apt repo stays enabled afterwards -
+  # so an unattended upgrade can move the agent past the manager. Managers refuse
+  # agents newer than themselves, and the failure is at enrollment, not at install.
   if [ "$FAMILY" = debian ]; then
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wazuh-agent || die "agent install failed"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "wazuh-agent=${AGENT_VERSION}-1" \
+      || die "agent install failed (pinned ${AGENT_VERSION}-1)"
   else
-    dnf install -y -q wazuh-agent || die "agent install failed"
+    dnf install -y -q "wazuh-agent-${AGENT_VERSION}" \
+      || die "agent install failed (pinned ${AGENT_VERSION})"
+    warn "rhel: no hold applied - use 'dnf versionlock add wazuh-agent' if available"
   fi
+fi
+
+# Hold the package whichever path installed it (pool or repo), so a later
+# `apt upgrade` cannot move the agent past the manager.
+if [ "$FAMILY" = debian ]; then
+  apt-mark hold wazuh-agent >/dev/null 2>&1 \
+    || warn "could not apt-mark hold wazuh-agent - version may drift"
+  log "wazuh-agent held at ${AGENT_VERSION}"
 fi
 
 # ── log collection: dedupe vendor localfiles, then add our block ──────────
@@ -265,6 +296,11 @@ done
 
 if [ "$OK" -eq 1 ]; then
   log "ENROLLED - verify on manager: sudo /var/ossec/bin/agent_control -l"
+  # One-shot. The unit is WantedBy=multi-user.target; left enabled it runs again
+  # on every boot. Disable only on success - a failed run should retry next boot,
+  # and the package postinst re-enables the unit on the next deployment anyway.
+  systemctl disable wazuh-autodeploy-install.service >/dev/null 2>&1 || true
+  log "wazuh-autodeploy-install.service disabled - will not re-run on boot"
 else
   log "NOT ENROLLED after 60s"
   tail -15 /var/ossec/logs/ossec.log 2>/dev/null | tee -a "$LOG" >&2 || true

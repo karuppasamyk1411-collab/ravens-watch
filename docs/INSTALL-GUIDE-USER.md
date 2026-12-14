@@ -96,8 +96,12 @@ Expected version: **v4.14.10**.
 ### 2.2 Linux (Ubuntu / Debian)
 
 ```bash
-curl -s https://packages.wazuh.com/key/GPG-KEY-WAZUH | sudo apt-key add -
-echo "deb https://packages.wazuh.com/4.x/apt/ stable main" | \
+# Repo key via signed-by. `apt-key` is deprecated and is gone on newer
+# Debian/Ubuntu releases, where these commands fail outright.
+curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH | \
+  sudo gpg --dearmor -o /usr/share/keyrings/wazuh-archive-keyring.gpg
+sudo chmod 644 /usr/share/keyrings/wazuh-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/wazuh-archive-keyring.gpg] https://packages.wazuh.com/4.x/apt/ stable main" | \
   sudo tee /etc/apt/sources.list.d/wazuh.list
 sudo apt-get update
 sudo apt-get install -y wazuh-agent=4.14.10-1
@@ -232,12 +236,12 @@ Events should appear within a minute or two of normal activity on the machine.
 
 | Symptom | Meaning | Fix |
 |---|---|---|
-| `4101: Waiting for server reply (not started)` | TCP connects, but the server does not complete the handshake — usually the **manager side is down** | Check with your admin that `wazuh-remoted` and `wazuh-analysisd` are running. Nothing wrong on your machine. |
+| `4101: Waiting for server reply (not started)` | TCP connects, but the handshake never completes. **4101 can indicate a key mismatch** — e.g. the agent was removed on the server side and still holds the old key — as well as a manager-side outage | Check agent registration status on the manager: `/var/ossec/bin/manage_agents -l`, and ask your admin to confirm `wazuh-remoted` and `wazuh-analysisd` are running |
 | `Unable to connect to any server` | Port 1514 blocked or wrong address | Re-run the connectivity test in section 0 |
 | `Connected` but no events in the dashboard | Agent online but nothing is being read | Check the log for `Could not EvtFormatMessage()` errors — this means Windows event messages cannot be rendered on that host |
 | Agent shows `Disconnected` on the server | Heartbeat lost | Restart the service: `Restart-Service WazuhSvc` |
 | Enrolment fails with an error | Port 1515 blocked, or agent name already used | Ask your admin; the name must be unique |
-| Everything was working, now silent | Clock skew > 5 min breaks TLS | `w32tm /resync` on Windows, `sudo timedatectl set-ntp true` on Linux |
+| Everything was working, now silent | Clock skew breaks agent **enrolment** (port 1515). Normal agent traffic (1514) is **not** TLS | `w32tm /resync` on Windows, `sudo timedatectl set-ntp true` on Linux |
 
 ### Getting the version right
 
@@ -271,6 +275,18 @@ Directory Service            (domain controllers only)
 
 **Sysmon** is installed separately and provides process, network, registry and file
 events (EIDs 1,2,3,5,6,7,8,9,10,11,12,13,15,17,18,19,20,21,22,23).
+
+Install it with the configuration shipped in this repository —
+`deploy/windows/sysmon-goad.xml` — not an upstream default:
+
+```powershell
+.\Sysmon64.exe -accepteula -i sysmon-goad.xml
+Sysmon64.exe -c
+```
+
+The last command prints which event types are actually active. (This guide previously
+did not name a config file, so users were liable to install an upstream default and
+silently lose whole event classes.)
 
 The agent also reports:
 - File integrity changes (syscheck)

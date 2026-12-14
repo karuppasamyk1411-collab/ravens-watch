@@ -142,7 +142,14 @@ if (-not (Test-Path $msi)) {
 
 # ── install agent ───────────────────────────────────────────────────────────
 Stage 'Installing agent'
-$args = @('/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$LOG`"",
+# Verbose MSI logging (/l*v) is intentionally omitted - it records every MSI
+# property in plaintext, including WAZUH_REGISTRATION_PASSWORD, in $LOG under
+# %TEMP%. Errors-only (/l*e) keeps a diagnostic trail without the secret.
+# Residual exposure: msiexec public properties are still visible on the process
+# command line (Sysmon EID 1 / Security 4688). The MSI offers no way to pass a
+# registration password off the command line; treat -Password as a
+# short-lived, single-use credential and rotate it after deployment.
+$args = @('/i', "`"$msi`"", '/qn', '/norestart', '/l*e', "`"$LOG`"",
           "WAZUH_MANAGER=$ManagerHost",
           "WAZUH_MANAGER_PORT=$AGENT_PORT",
           "WAZUH_REGISTRATION_PORT=$ENROLL_PORT",

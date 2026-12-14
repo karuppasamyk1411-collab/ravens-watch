@@ -13,29 +13,38 @@
     1   ProcessCreate        100151 mshta, 100187 encoded PowerShell, 100194
                              run keys, 100216 fltmc/sc, 100404 logman,
                              100406 wevtutil, 100408 Autologger
+    2   FileCreateTime       100218 timestomping
     3   NetworkConnect       100513 outbound :22 tunnel establishment,
                              100231 LLMNR/NBT-NS bait
     7   ImageLoad            100412 (EID-10 target image) baseline
+    8   CreateRemoteThread   100150 process injection
     10  ProcessAccess        100197 LSASS access
     11  FileCreate           100240 double extension, payload drops
     13  RegistryEvent        100194 Run keys, 100408 Autologger Start=0
+    15  FileCreateStreamHash 100241 Mark-of-the-Web double extension
     17  PipeEvent (created)  named-pipe lateral movement
     18  PipeEvent (connect)  PsExec / SMB named pipes
+    19  WmiEventFilter       100409 WMI event filter registered
+    20  WmiEventConsumer     100410 WMI event consumer registered
+    21  WmiEventConsumerToFilter  100411 filter->consumer binding
     22  DnsQuery             100231 DGA/LLMNR, exfil detection
+
+  EIDs 2, 8, 15, 19, 20 and 21 were previously left out entirely, which meant the
+  six rules above (100218, 100150, 100241, 100409, 100410, 100411) could not fire
+  no matter how they were written - a missing Sysmon section is indistinguishable
+  from a broken rule. They are enabled below. Volume notes:
+    2  - dominated by legitimate installer traffic; a busy host will be noisy.
+         Keep it on the hosts you would hunt timestomping on.
+    15 - one event per file create; the include filter is scoped to user-writable
+         paths to keep it affordable.
+    19/20/21 - low volume by nature; the whole point is that they are rare.
 
   Not included, and why
   ====
-    2  (file time changed) - 100218 exists but volume is dominated by legitimate
-       installer traffic. Enable per-host if you are hunting timestomping.
     5  (process terminated) - no rule consumes it; doubles EID 1 volume.
     6  (driver loaded) - noisy on a DC, no rule.
-    8  (CreateRemoteThread) - rare in this estate; add if injection is in scope.
     9  (RawAccessRead) - no rule; add for disk-level creds hunting.
     12 (reg create/delete) - superseded by 13 for the rules above.
-    15 (FileCreateStreamHash) - ADS hunting; adds one event per file create.
-    19/20/21 (WMI) - WMI persistence. Currently NO rule covers these
-       (see TECHNICAL-WRITEUP 2H). Left off so the absence is not mistaken for
-       coverage; enable together with a rule, not before.
 
   Volume control
   ====
@@ -200,6 +209,77 @@
         <QueryName condition="end with">.msftncsi.com</QueryName>
         <Image condition="end with">\svchost.exe</Image>
       </DnsQuery>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 2 - FileCreateTime  (timestomping, rule 100218)
+         Was excluded for volume. Enabled because 100218 cannot fire without
+         it. `onmatch="exclude"` with an impossible literal logs everything of
+         this type - the same __never__ idiom used by ProcessCreate above.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="FileCreateTime" groupRelation="or">
+      <FileCreateTime onmatch="exclude">
+        <Image condition="is">__never__</Image>
+      </FileCreateTime>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 8 - CreateRemoteThread  (injection, rule 100150)
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="CreateRemoteThread" groupRelation="or">
+      <CreateRemoteThread onmatch="exclude">
+        <SourceImage condition="is">__never__</SourceImage>
+      </CreateRemoteThread>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 15 - FileCreateStreamHash  (Mark-of-the-Web, rule 100241)
+         One event per file create, so the include is scoped to the
+         user-writable staging paths a downloaded payload actually lands in.
+         Each include block is a separate OR branch (groupRelation="or").
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="FileCreateStreamHash" groupRelation="or">
+      <FileCreateStreamHash onmatch="include">
+        <TargetFilename condition="contains any">\Windows\Temp\</TargetFilename>
+      </FileCreateStreamHash>
+      <FileCreateStreamHash onmatch="include">
+        <TargetFilename condition="contains any">\AppData\</TargetFilename>
+      </FileCreateStreamHash>
+      <FileCreateStreamHash onmatch="include">
+        <TargetFilename condition="contains any">\ProgramData\</TargetFilename>
+      </FileCreateStreamHash>
+      <FileCreateStreamHash onmatch="include">
+        <TargetFilename condition="contains any">\Downloads\</TargetFilename>
+      </FileCreateStreamHash>
+      <FileCreateStreamHash onmatch="include">
+        <TargetFilename condition="contains any">\Users\Public\</TargetFilename>
+      </FileCreateStreamHash>
+    </RuleGroup>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         EID 19/20/21 - WMI persistence
+           19 WmiEventFilter        100409  filter registered
+           20 WmiEventConsumer      100410  consumer registered
+           21 WmiEventConsumerToFilter 100411  binding - the one that means
+                                             the persistence is actually live
+         Rare by nature; that rarity is the signal.
+         ══════════════════════════════════════════════════════════════════ -->
+    <RuleGroup name="WmiEventFilter" groupRelation="or">
+      <WmiEventFilter onmatch="exclude">
+        <Name condition="is">__never__</Name>
+      </WmiEventFilter>
+    </RuleGroup>
+
+    <RuleGroup name="WmiEventConsumer" groupRelation="or">
+      <WmiEventConsumer onmatch="exclude">
+        <Name condition="is">__never__</Name>
+      </WmiEventConsumer>
+    </RuleGroup>
+
+    <RuleGroup name="WmiEventConsumerToFilter" groupRelation="or">
+      <WmiEventConsumerToFilter onmatch="exclude">
+        <Filter condition="is">__never__</Filter>
+      </WmiEventConsumerToFilter>
     </RuleGroup>
 
   </EventFiltering>

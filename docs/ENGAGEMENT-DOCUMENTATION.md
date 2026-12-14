@@ -113,7 +113,7 @@ Record the values in your own secrets store — not in this repository.
 </alerts>
 
 <remote>
-  <logall>yes</logall>
+  <logall>no</logall>                        <- plaintext archive off (was yes; it was writing every event twice)
   <logall_json>yes</logall_json>           <- all raw events survive in archives/
 </remote>
 ```

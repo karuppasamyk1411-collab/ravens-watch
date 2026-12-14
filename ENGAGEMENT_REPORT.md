@@ -7,7 +7,7 @@ Period: **2026-11-13 → 2026-12-13**. Delivery: 60 PDFs (`E:\Chain of Attack`) 
 
 ## Executive summary
 
-Over the month of the engagement I built and validated a Wazuh ruleset against a three-domain GOAD lab, working from a Kali jumpbox with one domain-user credential. The ruleset finished at 192 custom rules across 13 files, of which 103 are level 10 or higher, 89 have been proven to fire on live activity, and 95 remain unvalidated. The measured end state is 83.3% recall and 75.8% precision (F1 79.4%) across 30 malicious and 10 benign scored techniques, with an 80% false-positive rate that is a deliberate consequence of watch-list rule design rather than drift. A single rule, 100353, generates roughly 988 false LDAP alerts per hour and 78% of all DC custom-alert volume, making it the dominant quality defect. The most transferable finding is negative: about a third of the gaps reported mid-engagement did not exist, and most of the remainder are missing audit policy, a missing SACL, an idle ETW provider, and sensor blinding that the sensor cannot report.
+Over the month of the engagement I built and validated a Wazuh ruleset against a three-domain GOAD lab, working from a Kali jumpbox with one domain-user credential. The ruleset finished at 197 custom rules across 13 files, of which 149 are level 10 or higher, 89 have been proven to fire on live activity, and 95 remain unvalidated. The measured end state is 83.3% recall and 75.8% precision (F1 79.4%) across 30 malicious and 10 benign scored techniques, with an 80% false-positive rate that is a deliberate consequence of watch-list rule design rather than drift. A single rule, 100353, generates roughly 988 false LDAP alerts per hour and 78% of all DC custom-alert volume, making it the dominant quality defect. The most transferable finding is negative: about a third of the gaps reported mid-engagement did not exist, and most of the remainder are missing audit policy, a missing SACL, an idle ETW provider, and sensor blinding that the sensor cannot report.
 
 ---
 
@@ -56,11 +56,11 @@ Campaign re-run 2026-12-01/02 via `wazuh_eval.py` against a 45-row `tests.csv`. 
 
 ## Ruleset composition
 
-192 custom rules across 13 files. 103 rules are level 10+ (54% actionable). 89 proven fired, 95 never fired.
+197 custom rules across 13 files. 149 rules are level 10+ (76% actionable). 89 proven fired, 95 never fired.
 
 | File | Rules | Purpose |
 |---|---:|---|
-| `local_rules.xml` | 126 | Core ATT&CK coverage |
+| `local_rules.xml` | 128 | Core ATT&CK coverage |
 | `local_rules_hardening.xml` | 13 | Log/ETW tampering, WMI persistence |
 | `local_rules_evasion.xml` | 7 | Illegitimate install locations (LOLBAS) |
 | `local_rules_phase10.xml` | 7 | Script-block and hive access |
@@ -68,13 +68,16 @@ Campaign re-run 2026-12-01/02 via `wazuh_eval.py` against a 45-row `tests.csv`. 
 | `local_rules_phase15b.xml` | 6 | Slow spray, auth failures |
 | `local_rules_phase14.xml` | 6 | Mimikatz / credential tooling (Sysmon EID 1) |
 | `local_rules_phase12.xml` | 5 | Kerberos enumeration |
-| `local_rules_phase13.xml` | 5 | LDAP on the DC |
+| `local_rules_phase13.xml` | 6 | LDAP on the DC |
+| `local_rules_adcs.xml` | 5 | ADCS key material, CA object and ACL changes |
 | `local_rules_phase11b.xml` | 3 | RC4 tickets, audit clearing |
 | `local_rules_phase15.xml` | 3 | Forged-ticket use |
 | `local_rules_phase11.xml` | 2 | CA certificate material |
-| `local_rules_canary.xml` | 1 | AR test trigger |
 
-> **Bookkeeping note.** The per-file counts above sum to 190, while the engagement record states 192 total; and 89 proven + 95 never-fired accounts for 184 of 192, leaving 8 unclassified. Both discrepancies are recorded as found rather than reconciled by assumption. They are worth resolving before the rule inventory is treated as authoritative.
+> **Counting note.** Verified 2026-12-13 by counting `<rule ` across the 13 active
+> `rules/*.xml` files. `local_rules_canary.xml` ships as `.disabled` and is not part of the
+> count. 89 proven + 95 never-fired accounts for 184 of the 197, leaving 13 unclassified;
+> that gap is real and is recorded rather than assumed away.
 
 ---
 
@@ -243,4 +246,4 @@ Items 3–6 are configuration and audit-policy work, not rule work. That is the 
 
 ## Honest summary
 
-Detection coverage is real where it was engineered. 192 rules exist, 89 are proven, 95 are unvalidated — and those two numbers should be read together, because the second is as much a part of the result as the first. The remaining gaps are mostly not rule problems: they are missing audit policy, a missing SACL, an idle ETW provider, and sensor blinding that the sensor cannot report on. Roughly a third of the gaps originally reported did not exist; they were measurement errors in my own work, and correcting them was a large part of the month. The most defensible claim this engagement makes is the one in that last sentence.
+Detection coverage is real where it was engineered. 197 rules exist, 89 are proven, 95 are unvalidated — and those two numbers should be read together, because the second is as much a part of the result as the first. The remaining gaps are mostly not rule problems: they are missing audit policy, a missing SACL, an idle ETW provider, and sensor blinding that the sensor cannot report on. Roughly a third of the gaps originally reported did not exist; they were measurement errors in my own work, and correcting them was a large part of the month. The most defensible claim this engagement makes is the one in that last sentence.

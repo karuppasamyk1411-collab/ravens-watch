@@ -1919,7 +1919,7 @@ current ruleset.
 
 ### 8.1 wazuh_eval.py
 
-A self-contained confusion-matrix scorer. No third-party dependencies; Python 3.6+. 473 lines.
+A self-contained confusion-matrix scorer. No third-party dependencies; Python 3.7+. 473 lines.
 
 **Architecture.** Ground truth is a CSV, one row per action:
 `id, label, technique, mitre, host, start, end, expected_rules, notes`. Alerts are read from Wazuh's
@@ -3421,7 +3421,7 @@ Subcommands
   run    execute a command and log its start/end as a test row automatically
   add    append a test row by hand
 
-No third-party dependencies. Python 3.6+.
+No third-party dependencies. Python 3.7+.
 """
 import argparse
 import csv

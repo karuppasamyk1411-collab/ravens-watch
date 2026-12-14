@@ -29,7 +29,7 @@ Built and validated against [GOAD](https://github.com/Orange-Cyberdefense/GOAD) 
 
 ## Requirements
 
-- Python **3.6+** — no third-party packages needed
+- Python **3.7+** — no third-party packages needed
 - Read access to Wazuh's `alerts.json` (default: `/var/ossec/logs/alerts/alerts.json`)
 - Run the scorer **on the Wazuh manager** or copy the alert log to your workstation
 
@@ -59,8 +59,8 @@ python3 wazuh_eval.py score --tests tests.csv --watch 10
 ### Score a specific rule range
 
 ```bash
-# Custom rules only (default)
-python3 wazuh_eval.py score --rules 100100-100399
+# Custom rules only (default covers the full custom range)
+python3 wazuh_eval.py score --rules 100100-100625
 
 # All rules
 python3 wazuh_eval.py score --rules all
@@ -99,7 +99,7 @@ python3 wazuh_eval.py run \
     --technique "Kerberoasting" \
     --mitre T1558.003 \
     --host KINGSLANDING \
-    --expect 100610 \
+    --expect 100101 \
     -- python3 GetUserSPNs.py -request sevenkingdoms.local/jon.snow
 ```
 
@@ -182,6 +182,12 @@ The 84.4% matrix is independently checkable from this repo alone:
 3. `evidence/matrix.json` — TP/FN/FP/TN recomputed from those counts.
 4. `evidence/comparison.md` — per-row table: export vs `tests.csv` vs the documented matrix.
 5. `evidence/sanitise-check.json` — machine-readable proof that no `full_log`, `eventdata`, IP, UPN or hash survived the export.
+
+> **The `tests.csv` hash is line-ending dependent.** The SHA256 recorded in
+> `manifest.json` (`f69cb846…`) was computed on a Windows checkout, where the file has
+> CRLF endings. A Linux clone checks the file out with LF and hashes to `093d9fa3…`
+> instead. On Linux, run `dos2unix tests.csv` before verifying — otherwise the checksum
+> "fails" on a file that is byte-identical apart from the line endings.
 
 To re-derive the matrix yourself, count `rows.json` entries with `verdict == "TP"` etc.:
 

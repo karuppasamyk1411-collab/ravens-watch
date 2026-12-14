@@ -62,9 +62,10 @@ This is the single most important thing to understand about this deployment.
 | `alerts.json` | Only events a **rule matched** | Yes | 90 days |
 | `archives.json` | **Every** event received | No | 7 days |
 
-Both are enabled here:
+Plaintext `logall` is **off**; JSON archiving (`logall_json`) is **on** — that is the correct
+combination:
 ```xml
-<logall>yes</logall>
+<logall>no</logall>
 <logall_json>yes</logall_json>
 ```
 
@@ -346,7 +347,7 @@ curl -sk -u "$CRED" 'https://localhost:9200/wazuh-alerts-4.x-*/_search' \
 </alerts>
 
 <remote>
-  <logall>yes</logall>                     <!-- keep every raw event -->
+  <logall>no</logall>                      <!-- plaintext off: logall_json is the archive -->
   <logall_json>yes</logall_json>
   <log_alert_level>3</log_alert_level>
 </remote>
@@ -398,20 +399,24 @@ sleep 60; sudo /var/ossec/bin/wazuh-control status | grep analysisd
 
 ## 6.1 Where rules go
 
-`/var/ossec/etc/rules/`. Current layout — **186 rules** across 12 files:
+`/var/ossec/etc/rules/`. Current layout — **197 rules** across 13 files:
 
 | File | Rules | Scope |
 |---|---|---|
-| `local_rules.xml` | 127 | core AD + Windows detections |
+| `local_rules.xml` | 128 | core AD + Windows detections |
 | `local_rules_hardening.xml` | 13 | log clear, ETW, WMI persistence, audit |
 | `local_rules_evasion.xml` | 7 | timestomping, masquerading |
 | `local_rules_phase10.xml` | 7 | PowerShell / script-block |
 | `local_rules_phase11.xml` / `11b` | 2 / 3 | ADCS |
 | `local_rules_phase12.xml` | 5 | Kerberos |
 | `local_rules_phase13.xml` | 6 | LDAP search volume |
+| `local_rules_phase14.xml` | 6 | Mimikatz / credential tooling |
 | `local_rules_phase15.xml` / `15b` | 3 / 6 | NTLM / spray |
+| `local_rules_adcs.xml` | 5 | ADCS key material, CA object and ACL changes |
 | `local_rules_tunnel.xml` | 6 | tunnelling |
-| `local_rules_canary.xml` | 1 | active-response path test |
+
+`local_rules_canary.xml` ships as `local_rules_canary.xml.disabled` (active-response path
+test) and is **not** part of the 197 — a plain `cp rules/*.xml` skips it.
 
 **ID range in use: `100101 – 100499`.** Pick a free ID in that range.
 
@@ -826,7 +831,7 @@ In the dashboard, Discover → **Share → CSV Reports** does the same thing int
 
 | Path | Contents |
 |---|---|
-| `/var/ossec/etc/rules/` | your detection rules (12 files, 186 rules) |
+| `/var/ossec/etc/rules/` | your detection rules (13 files, 197 rules) |
 | `/var/ossec/etc/decoders/local_decoder.xml` | custom decoders |
 | `/var/ossec/etc/ossec.conf` | main manager config |
 | `/var/ossec/etc/internal_options.conf` | tuning limits |

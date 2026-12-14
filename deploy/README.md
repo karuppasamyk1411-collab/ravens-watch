@@ -79,10 +79,10 @@ quoted arguments, so the parameter binds to nothing and the script dies with
 | File | Role |
 | --- | --- |
 | `build-deb.sh` | Assembles the package tree and runs `dpkg-deb --build` |
-| `postinst` | Installs the agent from the manager's local pool, falling back to the public repo |
+| `postinst` | Writes the deferred install helper + systemd unit, then starts it with `--no-block` |
 | `prerm` | Stops the agent before removal, leaves its keys and logs intact |
-| `deploy.sh` | Standalone deployment logic; the postinst calls it |
-| `agent.conf` | Centralised agent policy, deployed to the manager's shared directory |
+| `deploy.sh` | Standalone deployment script for manual runs. **The postinst does not call it** — it writes its own helper and unit instead (see below) |
+| `agent.conf` | Centralised agent policy. Not installed by any script; copy it to the manager's shared directory by hand |
 
 Build on the Wazuh server:
 
@@ -108,8 +108,11 @@ sudo dpkg-reconfigure wazuh-autodeploy
 The postinst prefers `http://<manager>/pool/wazuh-agent_<version>-1_amd64.deb`
 and only falls back to `packages.wazuh.com` when the pool is unreachable. To make
 an install work with no internet at all, put the matching agent `.deb` in the
-pool directory on the manager. The pool packages are served by nginx; see
-`docs/INSTALL-GUIDE.md`.
+pool directory on the manager.
+
+The pool URL is built in `linux/postinst` (`POOL=...`). Serving that path is a
+manager-side web-server concern and is **not** covered by `docs/INSTALL-GUIDE.md`
+— configure it on whatever already serves the manager's HTTP root.
 
 ## Enrollment
 
@@ -147,11 +150,20 @@ an installer older than that fix, the resulting config will show more than seven
 **Never exclude 5140 or 5145** from the Security query. Rules `100101`–`100106`
 and `100131` key on them. Only `5156` is safe to drop.
 
-**`agent-auth` does not exist in Wazuh 4.x.** Enrollment is driven by the
-`WAZUH_MANAGER`, `WAZUH_REGISTRATION_PORT` and `WAZUH_REGISTRATION_PASSWORD`
-environment variables read by the agent package's own postinst.
+**`agent-auth` still exists in Wazuh 4.x** (`/var/ossec/bin/agent-auth`). These installers
+do not use it: enrollment is driven by the `WAZUH_MANAGER`, `WAZUH_REGISTRATION_PORT` and
+`WAZUH_REGISTRATION_PASSWORD` environment variables read by the agent package's own postinst.
+Running `agent-auth` by hand remains a valid way to enroll an agent, and
+`docs/INSTALL-GUIDE-USER.md` §3 Option A does exactly that.
 
-**`dpkg` deadlock.** A postinst that calls `dpkg -i` runs inside dpkg's own
-transaction and deadlocks. The postinst here defers the work through
-`systemd-run --unit=wazuh-autodeploy --collect`, so it executes after dpkg
-releases its locks.
+**`dpkg` deadlock.** A postinst that calls `dpkg -i` runs inside dpkg's own transaction and
+deadlocks. This postinst instead writes
+`/usr/local/lib/wazuh-autodeploy/install-agent.sh` plus a permanent unit at
+`/etc/systemd/system/wazuh-autodeploy-install.service`, enables it, and starts it with
+`systemctl start --no-block`. `--no-block` is required: postinst still holds the dpkg lock,
+so a blocking start would wait on the lock it is itself holding.
+
+That unit waits for the lock to clear (capped at 300 s), installs the pinned agent, configures
+log collection, and verifies enrollment. On success it disables itself so a reboot does not
+reinstall the agent; on failure it stays enabled and retries at next boot. Track it with
+`systemctl status wazuh-autodeploy-install --no-pager`.

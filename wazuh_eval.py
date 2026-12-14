@@ -12,7 +12,7 @@ Subcommands
   run    execute a command and log its start/end as a test row automatically
   add    append a test row by hand
 
-No third-party dependencies. Python 3.6+.
+No third-party dependencies. Python 3.7+.
 """
 import argparse
 import csv
@@ -419,8 +419,12 @@ def main():
     sc.add_argument("--alerts", nargs="+", default=[DEFAULT_ALERTS],
                     help="alerts.json path(s)/globs; .gz ok, e.g. "
                          "'/var/ossec/logs/alerts/2026/*/ossec-alerts-*.json.gz'")
-    sc.add_argument("--rules", default="100100-100399",
-                    help="rule ID range to score, or 'all' (default 100100-100399)")
+    # Default covers the WHOLE custom range. The old default (100100-100399)
+    # silently discarded alerts from 100400-100625, including the ADCS row
+    # (expected 100560/100562), and scored TP=26 / recall=81.3% instead of the
+    # correct result. Any rule added above 100399 would vanish the same way.
+    sc.add_argument("--rules", default="100100-100625",
+                    help="rule ID range to score, or 'all' (default 100100-100625)")
     sc.add_argument("--min-level", type=int, default=0)
     sc.add_argument("--agent", nargs="*", default=[],
                     help="only score alerts from these agent names/IPs (e.g. KINGSLANDING)")

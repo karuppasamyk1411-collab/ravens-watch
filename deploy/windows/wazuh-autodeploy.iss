@@ -16,7 +16,12 @@
 #define AppName        "Wazuh Auto-Deploy"
 #define AppVersion     "1.0.3"
 #define AppPublisher   "GOAD Lab"
-#define DeployDir      "E:\CyberSecurity\Deploy"
+; Source directory. Resolved relative to THIS .iss file so `iscc
+; wazuh-autodeploy.iss` works on any machine and any checkout location.
+; (It used to be the hardcoded "E:\CyberSecurity\Deploy", which made iscc fail
+; everywhere except the machine it was written on.)
+; AddBackslash guarantees exactly one trailing separator.
+#define DeployDir      AddBackslash(SourcePath)
 
 ; Wazuh agent version to request. Minor version skew against the manager is
 ; tolerated; see the version note in wazuh-deploy.ps1.
@@ -30,7 +35,7 @@ AppPublisher={#AppPublisher}
 DefaultDirName={autopf}\WazuhAutoDeploy
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-OutputDir={#DeployDir}\windows\dist
+OutputDir={#DeployDir}dist
 OutputBaseFilename=wazuh-autodeploy-setup
 Compression=lzma2/max
 SolidCompression=yes
@@ -48,8 +53,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 ; The deployable logic lives in one script so the .exe and the plain .ps1
 ; distribute the same behaviour.
-Source: "{#DeployDir}\windows\wazuh-deploy.ps1";   DestDir: "{app}"; Flags: ignoreversion
-Source: "{#DeployDir}\windows\sysmon-goad.xml";    DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DeployDir}wazuh-deploy.ps1";   DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DeployDir}sysmon-goad.xml";    DestDir: "{app}"; Flags: ignoreversion
 
 [Run]
 ; Runs after files are copied. The PowerShell script performs every step and

@@ -1,6 +1,8 @@
 #!/bin/bash
-# Wazuh agent deployment for Linux - packaged inside the .deb and also usable
-# standalone. The postinst sources the config and calls this.
+# Wazuh agent deployment for Linux - packaged inside the .deb and usable
+# standalone for manual runs. The postinst does NOT call this file: it writes
+# its own helper (/usr/local/lib/wazuh-autodeploy/install-agent.sh) plus a
+# permanent systemd unit, and defers the install there to escape the dpkg lock.
 set -euo pipefail
 
 CONF="${CONF:-/etc/wazuh-autodeploy/autodeploy.conf}"
@@ -18,6 +20,9 @@ die()  { echo "$(date '+%F %T') ERROR: $*" | tee -a "$LOG" >&2; exit 1; }
 MANAGER_PORT="${MANAGER_PORT:-1514}"
 ENROLL_PORT="${ENROLL_PORT:-1515}"
 AGENT_NAME="${AGENT_NAME:-$(hostname -s)}"
+# Pin the agent to the manager's version. Managers refuse agents newer than
+# themselves, so an unpinned install can break enrollment on the next upgrade.
+AGENT_VERSION="${AGENT_VERSION:-4.14.10}"
 
 log "deploy.sh: manager=$MANAGER_IP agent=$AGENT_NAME"
 
@@ -68,11 +73,18 @@ else
   warn "no ENROLL_PASSWORD - relying on a passwordless manager"
 fi
 
-log "installing wazuh-agent"
+log "installing wazuh-agent ${AGENT_VERSION} (pinned)"
 if [ "$FAMILY" = debian ]; then
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wazuh-agent || die "agent install failed"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "wazuh-agent=${AGENT_VERSION}-1" \
+    || die "agent install failed (pinned ${AGENT_VERSION}-1)"
+  # The Wazuh repo stays enabled; hold the package so apt upgrade cannot move
+  # the agent past the manager.
+  apt-mark hold wazuh-agent >/dev/null 2>&1 \
+    || warn "could not apt-mark hold wazuh-agent - version may drift"
 else
-  dnf install -y -q wazuh-agent || die "agent install failed"
+  dnf install -y -q "wazuh-agent-${AGENT_VERSION}" \
+    || die "agent install failed (pinned ${AGENT_VERSION})"
+  warn "rhel: no hold applied - use 'dnf versionlock add wazuh-agent' if available"
 fi
 
 # log collection

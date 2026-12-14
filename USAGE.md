@@ -4,13 +4,13 @@ Self-contained confusion-matrix scorer for Wazuh alert validation. Reads a groun
 of actions performed, matches each against the alerts Wazuh actually raised, and prints
 TP / FP / FN / TN plus recall, precision, F1 and false-positive rate.
 
-**Python 3.6+, standard library only — no `pip install`, no virtualenv, no dependencies.**
+**Python 3.7+, standard library only — no `pip install`, no virtualenv, no dependencies.**
 
 ---
 
 ## 1. Requirements
 
-- **Python 3.6+** — every import is stdlib
+- **Python 3.7+** — every import is stdlib
 - **Read access** to Wazuh's `alerts.json`, or a copy of it
 - Runs on the **Wazuh manager**, or on a workstation with the alert files copied over
 
