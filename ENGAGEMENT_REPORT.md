@@ -7,7 +7,7 @@ Period: **2026-11-13 → 2026-12-13**. Delivery: 60 PDFs (`E:\Chain of Attack`) 
 
 ## Executive summary
 
-Over the month of the engagement I built and validated a Wazuh ruleset against a three-domain GOAD lab, working from a Kali jumpbox with one domain-user credential. The ruleset finished at 197 custom rules across 13 files, of which 149 are level 10 or higher, 89 have been proven to fire on live activity, and 95 remain unvalidated. The measured end state is 83.3% recall and 75.8% precision (F1 79.4%) across 30 malicious and 10 benign scored techniques, with an 80% false-positive rate that is a deliberate consequence of watch-list rule design rather than drift. A single rule, 100353, generates roughly 988 false LDAP alerts per hour and 78% of all DC custom-alert volume, making it the dominant quality defect. The most transferable finding is negative: about a third of the gaps reported mid-engagement did not exist, and most of the remainder are missing audit policy, a missing SACL, an idle ETW provider, and sensor blinding that the sensor cannot report.
+Over the month of the engagement I built and validated a Wazuh ruleset against a three-domain GOAD lab, working from a Kali jumpbox with one domain-user credential. The ruleset finished at 197 custom rules across 13 files, of which 149 are level 10 or higher, 89 have been proven to fire on live activity, and 108 remain unvalidated. The measured end state is 84.4% recall and 75.0% precision (F1 79.4%) across 32 malicious and 10 benign scored techniques, with a 90% false-positive rate that is a deliberate consequence of watch-list rule design rather than drift. A single rule, 100353, generates roughly 988 false LDAP alerts per hour and 78% of all DC custom-alert volume, making it the dominant quality defect. The most transferable finding is negative: about a third of the gaps reported mid-engagement did not exist, and most of the remainder are missing audit policy, a missing SACL, an idle ETW provider, and sensor blinding that the sensor cannot report.
 
 ---
 
@@ -18,7 +18,7 @@ Over the month of the engagement I built and validated a Wazuh ruleset against a
 | KINGSLANDING | 192.168.56.10 | DC01 | sevenkingdoms.local | Server 2019; 1,050 ETW providers installed |
 | WINTERFELL | 192.168.56.11 | DC02 | north.sevenkingdoms.local | |
 | MEEREEN | 192.168.56.12 | DC03 | essos.local | |
-| CASTELBLACK | 192.168.56.22 | Member server | sevenkingdoms.local | |
+| CASTELBLACK | 192.168.56.22 | Member server | north.sevenkingdoms.local | |
 | BRAAVOS | 192.168.56.23 | Member server | essos.local | |
 | wazuh-server | 192.168.56.50 | SIEM | — | Ubuntu 22.04.3, Wazuh 4.14.10 all-in-one |
 | kali | 192.168.56.3 | Attacker | — | impacket + bloodhound-python, **no Wazuh agent** |
@@ -107,7 +107,7 @@ Rules that fired on real activity during the engagement.
 | Shadow credentials | 100260 | 16 | 8 | T1098 |
 | AdminSDHolder modification | 100266 | 16 | 8 | T1098 |
 | Privileged group modification | 100140 | 14 | 7 | T1098 |
-| Kerberoasting (RC4) | 100101 | 13 | 4 | T1558.003 |
+| Kerberoasting (RC4) | 100101 | 13 | 4 *(earlier run; FN in final scored run — RC4 downgrade regex defect)* | T1558.003 |
 | AS-REP Roasting | 100103 | 12 | 5 | T1558.004 |
 | LDAP flood | 100354 | 13 | 20,924 | T1087.002 |
 | Slow password spray | 100374 | 13 | 27 | T1110 |

@@ -956,6 +956,7 @@ const PHASES = [
   {num:6, name:"ADCS & Certificate Abuse", desc:"CA key export, ESC7 attempt, forged golden ticket"},
   {num:7, name:"Benign Baseline", desc:"10 admin actions to measure false-positive rate"},
   {num:8, name:"Sensor Evasion & SIEM Integrity", desc:"Agent stop, rogue agent enrolment, logman/wevtutil RULE_MISS, WMI persistence"},
+  {num:9, name:"Advanced Detection Coverage", desc:"Mimikatz CLI, SMBExec, WMI lateral, token impersonation, fltmc blinding, ESC8, PtH — rules 100620–100646"},
 ];
 
 // verdict: tp / fp / fn / tn / excl
@@ -1449,6 +1450,80 @@ const TECHNIQUES = [
    defNote:"use_password=no; authd.pass absent; unauthenticated TLS enrolment accepted from non-GOAD host with no AD credentials — no alert on enrolment itself",
    why:"Wazuh authd (port 1515) had use_password=no with no authd.pass file. Any host could enrol as an agent with just a TLS connection — no AD credentials, no shared secret, no approval. Rogue agent 006 was added to client.keys and confirmed on the manager. A trusted rogue agent can inject fabricated events attributed to legitimate-looking agent names, poisoning the entire detection record. Fix: set use_password=yes, distribute authd.pass securely, block 1515 at the firewall to non-GOAD hosts.",
    desc:"CHAIN5: rogue agent 006 enrolled silently — no authd password; trusted fabricated events possible; highest-risk SIEM integrity gap"},
+
+  // Phase 8 addition — fltmc unload SysmonDrv (Phase 14 findings)
+  {phase:8,row:65, label:"mal",mitre:"T1562.006",name:"fltmc unload SysmonDrv (Phase 14)",
+   telemetry:"EID 255 ×3 (91–116 ms after unload)", rule:"none",  lvl:0,  verdict:"fn",  alerts:0,
+   tool:"fltmc.exe (built-in SYSTEM)", cmd:"fltmc unload SysmonDrv",
+   chain:"ETW Surface D", category:"Rule Defect", defVerdict:"fn",
+   defNote:"EID 255 fires via shipped rule 61655 (level 0) — telemetry arrives but 61655 produces no alert; fix is two-line child rule 100500 at level 13",
+   why:"BUG IN SHIPPED RULE: Sysmon error EID 255 fires within 91–116 ms of the unload, 3/3 reps (100% hit rate). It is emitted via shipped rule 61655 — but 61655 is level 0, so no alert is raised. Adding rule 100500 as a child of 61655 at level 13 is the full fix (two lines of XML). Second signal: EID 3 (network) continues while EID 1/7/10/13 drop to zero — a reliable 3/3 differential; but Wazuh cannot express an absence condition in a rule, so this requires a manager-side script. Neither prevents the blinding — fltmc unload SysmonDrv works at SYSTEM regardless. The detectors convert 'silent and total' into 'loud and bounded'.",
+   desc:"Phase 14: fltmc unload SysmonDrv — EID 255 at 91–116ms 3/3; 61655 level 0 means no alert; two-line rule 100500 would fix it"},
+
+  // Phase 9 — Advanced Detection Coverage (rules 100620–100646)
+  {phase:9,row:66, label:"mal",mitre:"T1003.001",name:"Mimikatz via Command Line",
+   telemetry:"Sysmon EID 1 ×1",   rule:"100620",lvl:15, verdict:"tp",  alerts:1,
+   tool:"mimikatz.exe (Gentilkiwi)", cmd:"mimikatz.exe \"sekurlsa::logonpasswords\" \"lsadump::dcsync /domain:sevenkingdoms.local /user:krbtgt\" exit",
+   chain:"Chain 1", category:"Detected", defVerdict:"fn",
+   defNote:"No stock rule matches mimikatz/sekurlsa keywords in EID 1 command line; custom 100620–100625 chain via if_sid:61603 (Sysmon EID 1 parent)",
+   why:"Rules 100620–100625 key on specific tool/module keywords in Sysmon EID 1 (process creation) command line — one literal per rule to avoid if_group:windows parent (which causes analysisd RSS to exceed 6 GB on this 10 GB guest). Chain: if_sid:61603 → one rule per keyword. Stock Wazuh has no mimikatz signature.",
+   desc:"Rules 100620–100625: Mimikatz by command-line keyword; EID 1 via 61603 chain; avoids if_group:windows node explosion (6+ GB RSS measured)"},
+
+  {phase:9,row:67, label:"mal",mitre:"T1021.002",name:"SMBExec ADMIN$ Output Channel",
+   telemetry:"EID 5145 ×3",       rule:"100632",lvl:13, verdict:"tp",  alerts:3,
+   tool:"smbexec.py (impacket)", cmd:"smbexec.py sevenkingdoms.local/vagrant:vagrant@192.168.56.10",
+   chain:"Post-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"EID 5145 not in stock rules; custom 100632 keys on ADMIN$ share + __ prefix fingerprint — the tool's exclusive signature",
+   why:"smbexec.py writes command output to \\\\target\\ADMIN$\\__<random> and reads it back. The __ prefix on a file inside ADMIN$ has no legitimate use — it is smbexec's fingerprint. EID 5145 (Detailed File Share) records this. Rule 100632 caught it 3/3 in live testing against castelblack. Requires Detailed File Share audit policy enabled. Field name casing (relativeTargetName, capital T) was a defect caught by live testing — fixed.",
+   desc:"SMBExec: __ prefix in ADMIN$ caught by 100632 lvl13; 3 hits live-tested; requires Detailed File Share audit; field-casing defect fixed"},
+
+  {phase:9,row:68, label:"mal",mitre:"T1021.002",name:"Admin Share Access Off-Box (C$)",
+   telemetry:"EID 5145 ×220",     rule:"100633",lvl:10, verdict:"tp",  alerts:220,
+   tool:"net use / CrackMapExec", cmd:"net use \\\\192.168.56.10\\C$ && crackmapexec smb 192.168.56.10 -u vagrant -p vagrant --shares",
+   chain:"Post-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"EID 5145 not in stock rules; custom 100633 fires on C$/ADMIN$/D$ access from non-loopback IPs — high-volume FP risk for legitimate DA activity",
+   why:"Administrative share access (C$, ADMIN$, D$) from non-loopback IPs is captured by EID 5145. Rule 100633 excludes 127.0.0.1/::1 to suppress local service traffic but fires on any off-box access. Legitimate admin use is indistinguishable from lateral movement in a single event (similar to SYSVOL row 43). 220 hits live-tested against castelblack. Rule 100634 (frequency gate: 10+ paths in 60s from one IP) uses same_field:win.eventdata.ipAddress rather than same_source_ip (which does not work on Windows events — proven: 110 events → 0 firings before fix).",
+   desc:"Admin share C$ off-box: EID 5145 ×220; 100633 lvl10; same_source_ip defect found in 100634 (fixed to same_field); 12 burst hits after fix"},
+
+  {phase:9,row:69, label:"excl",mitre:"T1649",   name:"ESC8 ADCS HTTP Relay",
+   telemetry:"EID 4887 ×0 (no CA in lab)", rule:"100631",lvl:12, verdict:"excl", alerts:0,
+   tool:"certipy relay (Certipy-AD)", cmd:"certipy relay -ca 192.168.56.10 -template DomainController",
+   chain:"Chain 7 (blocked)", category:"Excluded", defVerdict:"excl",
+   defNote:"EXCLUDED: no enterprise CA role in sevenkingdoms.local; EID 4887 never emitted; rules 100630/100631 logtest-verified only",
+   why:"ESC8 relays NTLM authentication to a CA's HTTP enrolment endpoint. The sevenkingdoms.local lab has no ADCS role — EID 4887 (certificate issued) is never generated. Rules 100630/100631 pass wazuh-logtest but have never fired in production. Same root cause as row 47 (ESC7). The CA prerequisite must be provisioned for this coverage to activate.",
+   desc:"EXCLUDED: ESC8 blocked by no CA in lab; 100630/100631 logtest-only; same root cause as ESC7 (row 47)"},
+
+  {phase:9,row:70, label:"mal",mitre:"T1134",    name:"Token Impersonation — Full LSASS Access",
+   telemetry:"Sysmon EID 10 (via 100197)", rule:"100635",lvl:14, verdict:"tp",  alerts:3,
+   tool:"pypykatz / custom C2 (OpenProcess + DuplicateToken)", cmd:"OpenProcess(PROCESS_ALL_ACCESS, lsass_pid); DuplicateToken(hToken, SecurityImpersonation, ...)",
+   chain:"Chain 1", category:"Detected", defVerdict:"fn",
+   defNote:"Sysmon 10 on LSASS — 100197 fires first (generic LSASS); 100635 chains via if_sid:100197, refining on specific access masks (0x1fffff/0x1f3fff/0x143a/0x1410)",
+   why:"Rule 100635 is a child of 100197. Wazuh fires one rule per event — a standalone 100635 would be shadowed by 100197 (proven: 11 real events → 11×100197, 0×standalone). The if_sid chain makes 100635 a refinement that fires only on token-duplication access masks. 3 hits live-tested. Known-legitimate callers (MsMpEng, csrss, wininit, lsass, svchost, wmiprvse, WerFault, taskhostw, wazuh-agent) are excluded.",
+   desc:"Token theft via full LSASS handle: 100635 chains on 100197; access masks 0x1fffff/etc; 3 hits live; wazuh-agent.exe excluded to prevent self-firing"},
+
+  {phase:9,row:71, label:"mal",mitre:"T1047",    name:"WMI Lateral Movement (wmiexec)",
+   telemetry:"Sysmon EID 1 ×1 (WmiPrvSE→cmd)", rule:"100642",lvl:12, verdict:"tp",  alerts:1,
+   tool:"wmiexec.py (impacket)", cmd:"wmiexec.py sevenkingdoms.local/vagrant:vagrant@192.168.56.10 \"whoami\"",
+   chain:"Post-Chain", category:"Detected", defVerdict:"fn",
+   defNote:"WmiPrvSE→cmd.exe parent-child not in stock rules; 100642 is standalone (decoded_as:windows_eventchannel) because WmiPrvSE events set no rule group — if_sid:61603 chain fires 0 times for this parent",
+   why:"wmiexec.py uses WMI to spawn cmd.exe remotely; the parent-child (WmiPrvSE→cmd) is captured by Sysmon EID 1. CRITICAL: if_sid:61603 and if_group:sysmon_event1 both fire 0 times for WmiPrvSE-parented cmd.exe (no rule group set — root cause unknown in analysisd). Rule 100642 uses decoded_as:windows_eventchannel (standalone) and matches directly. logtest-verified with real event JSON.",
+   desc:"WMI lateral: WmiPrvSE→cmd parent-child; 100642 standalone (if_sid chain fails for WmiPrvSE events — documented analysisd quirk)"},
+
+  {phase:9,row:72, label:"mal",mitre:"T1550.002",name:"Pass-the-Hash (NTLM logon type 3)",
+   telemetry:"EID 4624 type-3 NTLM ×0", rule:"100646",lvl:12, verdict:"fn",  alerts:0,
+   tool:"CrackMapExec --hash / pth-winexe", cmd:"crackmapexec smb 192.168.56.10 -u vagrant -H :aad3b435b51404eeaad3b435b51404ee:NTLM_HASH",
+   chain:"Post-Chain", category:"No Coverage", defVerdict:"fn",
+   defNote:"Rule 100646 deployed and logtest-verified; zero NTLM type-3 events in this lab — Kerberos is preferred; PtH via NTLM is largely blocked at the protocol level",
+   why:"Pass-the-Hash produces EID 4624 logon type 3 with AuthenticationPackageName=NTLM. Rule 100646 gates on this correctly, excluding machine accounts and DC/loopback IPs. However, the GOAD lab enforces Kerberos as the preferred protocol — NTLM type-3 events from the attacker were not generated during the engagement. The rule is logtest-verified but never fired. NOTE: RC4 is also blocked in this environment (TGT_REVOKED for RC4 tickets), so NTLM PtH is doubly inhibited.",
+   desc:"Pass-the-Hash: rule 100646 deployed + logtest-verified; zero NTLM type-3 in this lab (Kerberos preferred + RC4 blocked); rule correct, cannot fire"},
+
+  {phase:9,row:73, label:"mal",mitre:"T1071.004",name:"DNS Exfiltration / C2 Beaconing",
+   telemetry:"Sysmon EID 22 ×50+ in 30s", rule:"100645",lvl:12, verdict:"fn",  alerts:0,
+   tool:"dnscat2 / iodine (C2 tunneling)", cmd:"dnscat2 --secret=password sevenkingdoms.local",
+   chain:"Post-Chain", category:"No Coverage", defVerdict:"fn",
+   defNote:"Rule 100645 chains via if_matched_sid:61616 (Sysmon EID 22); DNS tunneling not executed in campaign — logtest-only",
+   why:"DNS tunneling (dnscat2, iodine) and automated C2 beaconing produce query rates exceeding any legitimate application. Rule 100645 chains via if_matched_sid:61616 (Sysmon EID 22) with same_field:win.eventdata.processId — 50+ queries from one process in 30 seconds. Not executed in the GOAD campaign. Logtest-verified with synthetic data. NOTE: same_source_ip does not work on Windows events (proven in 100634 testing) — this rule correctly uses same_field, avoiding that defect.",
+   desc:"DNS C2 beaconing: rule 100645 deployed; Sysmon EID 22 volume gate 50/30s; same_field not same_source_ip; not tested in campaign — logtest-only"},
 ];
 
 // background noise events (simulated between attacks)
