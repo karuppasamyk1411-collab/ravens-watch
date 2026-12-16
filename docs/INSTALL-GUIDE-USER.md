@@ -1,7 +1,7 @@
 # Wazuh Agent — Installation Guide for Users
 
-**Wazuh server:** `192.168.56.50` · **Version:** 4.14.10
-**Dashboard:** https://192.168.56.50 · **Agent intake:** port `1514` · **Enrolment:** port `1515`
+**Wazuh server:** `<wazuh-host>` · **Version:** 4.14.10
+**Dashboard:** https://`<wazuh-host>` · **Agent intake:** port `1514` · **Enrolment:** port `1515`
 
 This guide is for **end users who need to install the Wazuh agent on a machine** and
 confirm it is reporting. It does not cover the server itself — that is an administrator
@@ -15,7 +15,7 @@ You need:
 
 | Item | Value |
 |---|---|
-| Server address | `192.168.56.50` |
+| Server address | `<wazuh-host>` |
 | Local administrator rights | **Yes** — required to install a service |
 | Network access to | port **1514** (events) and **1515** (enrolment) outbound |
 | Agent version | must be **4.14.10** to match the server |
@@ -23,15 +23,15 @@ You need:
 **Check connectivity before installing.** On Windows (PowerShell):
 
 ```powershell
-Test-NetConnection 192.168.56.50 -Port 1514
-Test-NetConnection 192.168.56.50 -Port 1515
+Test-NetConnection <wazuh-host> -Port 1514
+Test-NetConnection <wazuh-host> -Port 1515
 ```
 
 Both must return `TcpTestSucceeded : True`. On Linux:
 
 ```bash
-nc -zv 192.168.56.50 1514
-nc -zv 192.168.56.50 1515
+nc -zv <wazuh-host> 1514
+nc -zv <wazuh-host> 1515
 ```
 
 > If either fails, stop here — the agent will install but never report. Ask your
@@ -52,7 +52,7 @@ password.
 
 ### Option B — admin adds you first (use if Option A is refused)
 
-Ask your Wazuh administrator to run, on `192.168.56.50`:
+Ask your Wazuh administrator to run, on `<wazuh-host>`:
 
 ```bash
 sudo /var/ossec/bin/manage_agents
@@ -66,11 +66,11 @@ Current agents on this server:
 
 ```
 000  wazuh-server   (the server itself)
-001  kingslanding   192.168.56.10
-002  winterfell     192.168.56.11
-003  meereen        192.168.56.12
-004  castelblack    192.168.56.22
-005  braavos        192.168.56.23
+001  kingslanding   <dc01-ip>
+002  winterfell     <dc02-ip>
+003  meereen        <dc03-ip>
+004  castelblack    <srv02-ip>
+005  braavos        <srv03-ip>
 ```
 
 ---
@@ -125,7 +125,7 @@ Find the `<client>` block near the top and set the server address:
 ```xml
 <client>
   <server>
-    <address>192.168.56.50</address>
+    <address><wazuh-host></address>
     <port>1514</port>
     <protocol>tcp</protocol>
   </server>
@@ -140,13 +140,13 @@ Save the file. Then register the agent.
 
 ```powershell
 cd 'C:\Program Files (x86)\ossec-agent'
-.\agent-auth.exe -m 192.168.56.50
+.\agent-auth.exe -m <wazuh-host>
 ```
 
 **Linux:**
 
 ```bash
-sudo /var/ossec/bin/agent-auth -m 192.168.56.50
+sudo /var/ossec/bin/agent-auth -m <wazuh-host>
 ```
 
 Expected output: `INFO: Valid key received`. This writes
@@ -203,7 +203,7 @@ You should see these lines in the agent log — Windows
 `C:\Program Files (x86)\ossec-agent\ossec.log`, Linux `/var/ossec/logs/ossec.log`:
 
 ```
-INFO: (4102): Connected to the server ([192.168.56.50]:1514/tcp).
+INFO: (4102): Connected to the server ([<wazuh-host>]:1514/tcp).
 INFO: Agent is now online.
 ```
 
@@ -219,7 +219,7 @@ Your agent's name should appear with **`Active`** — not `Disconnected`.
 
 ### 5.3 In the dashboard
 
-1. Open **https://192.168.56.50** (accept the certificate warning — it is self-signed)
+1. Open **https://`<wazuh-host>`** (accept the certificate warning — it is self-signed)
 2. Log in with the credentials your administrator gave you
 3. **Agents management → Agents** — your agent should be listed as `Active`
 4. **Security events / Discover** — filter by your agent name:
@@ -343,8 +343,8 @@ sudo /var/ossec/bin/manage_agents    # press R (remove), choose the agent ID
 ## 10. Quick reference
 
 ```
-Server           192.168.56.50
-Dashboard        https://192.168.56.50
+Server           <wazuh-host>
+Dashboard        https://<wazuh-host>
 Agent events     1514/tcp
 Agent enrolment  1515/tcp
 Version          4.14.10 (must match server)

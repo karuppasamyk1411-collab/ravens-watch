@@ -16,7 +16,7 @@
 
 const puppeteer = require('puppeteer-core');
 
-const BASE = process.env.WAZUH_BASE || 'https://192.168.56.50';
+const BASE = process.env.WAZUH_BASE || 'https://<wazuh-host>';
 const USER = process.env.WAZUH_USER || '';
 const PASS = process.env.WAZUH_PASS || '';
 const CHROME = process.env.CHROME_PATH ||

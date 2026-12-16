@@ -104,7 +104,7 @@ begin
     'The manager address is pre-filled for the GOAD lab. Change it for a different deployment.');
   ManagerPage.Add('Manager IP address:', False);
   ManagerPage.Add('Agent name:', False);
-  ManagerPage.Values[0] := '192.168.56.50';
+  ManagerPage.Values[0] := '<wazuh-host>';
   ManagerPage.Values[1] := ExpandConstant('{computername}');
 
   { Enrollment password. Optional: the manager may not require one. }

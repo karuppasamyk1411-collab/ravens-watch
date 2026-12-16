@@ -8,7 +8,7 @@
 'use strict';
 
 const puppeteer = require('puppeteer-core');
-const BASE = 'https://192.168.56.50';
+const BASE = 'https://<wazuh-host>';
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
 const results = [];

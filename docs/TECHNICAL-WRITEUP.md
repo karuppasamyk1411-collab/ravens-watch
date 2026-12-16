@@ -1,6 +1,6 @@
 # nightwatch-soc — Technical Post-Mortem and Engagement Report
 
-**Estate:** GOAD (Game of Active Directory), `sevenkingdoms.local`, `192.168.56.0/24`
+**Estate:** GOAD (Game of Active Directory), `sevenkingdoms.local`, `<lab-subnet>`
 **SIEM:** Wazuh 4.14.10 (rc2 build), single-node manager + indexer, OpenSearch backend
 **Engagement window:** 2026-11-17 to 2026-12-05
 **Repository:** `github.com/karuppasamyk1411-collab/ravens-watch` (private) — `dev`, `staging`, `master`
@@ -37,27 +37,27 @@ Four workstreams:
 
 | Host | IP | Agent name | Role | OS |
 |---|---|---|---|---|
-| Wazuh manager / indexer | `192.168.56.50` | — | v4.14.10, single node | Ubuntu 22.04 |
-| KINGSLANDING | `192.168.56.10` | `kingslanding` | DC01 | Windows Server 2019 Datacenter |
-| WINTERFELL | `192.168.56.11` | `winterfell` | DC02 | Windows Server 2019 |
-| MEEREEN | `192.168.56.12` | `meereen` | DC03 | Windows Server 2016 |
-| CASTELBLACK | `192.168.56.22` | `castelblack` | SRV02 | Windows Server 2019 |
-| BRAAVOS | `192.168.56.23` | `braavos` | SRV03 | Windows Server 2016 |
-| Attacker | `192.168.56.3` | — | impacket 0.13.1, certipy | Ubuntu 22.04 |
+| Wazuh manager / indexer | `<wazuh-host>` | — | v4.14.10, single node | Ubuntu 22.04 |
+| KINGSLANDING | `<dc01-ip>` | `kingslanding` | DC01 | Windows Server 2019 Datacenter |
+| WINTERFELL | `<dc02-ip>` | `winterfell` | DC02 | Windows Server 2019 |
+| MEEREEN | `<dc03-ip>` | `meereen` | DC03 | Windows Server 2016 |
+| CASTELBLACK | `<srv02-ip>` | `castelblack` | SRV02 | Windows Server 2019 |
+| BRAAVOS | `<srv03-ip>` | `braavos` | SRV03 | Windows Server 2016 |
+| Attacker | `<attacker-ip>` | — | impacket 0.13.1, certipy | Ubuntu 22.04 |
 
 ```mermaid
 graph TB
-    ATK["Attacker\n192.168.56.3\nUbuntu 22.04 · impacket 0.13.1"]
+    ATK["Attacker\n<attacker-ip>\nUbuntu 22.04 · impacket 0.13.1"]
 
-    subgraph GOAD ["sevenkingdoms.local  —  192.168.56.0/24"]
-        DC1["KINGSLANDING\n192.168.56.10\nDC01 · Win Server 2019\nEnterprise Root CA"]
-        DC2["WINTERFELL\n192.168.56.11\nDC02 · Win Server 2019"]
-        DC3["MEEREEN\n192.168.56.12\nDC03 · Win Server 2016"]
-        SRV1["CASTELBLACK\n192.168.56.22\nSRV02 · Win Server 2019"]
-        SRV2["BRAAVOS\n192.168.56.23\nSRV03 · Win Server 2016"]
+    subgraph GOAD ["sevenkingdoms.local  —  <lab-subnet>"]
+        DC1["KINGSLANDING\n<dc01-ip>\nDC01 · Win Server 2019\nEnterprise Root CA"]
+        DC2["WINTERFELL\n<dc02-ip>\nDC02 · Win Server 2019"]
+        DC3["MEEREEN\n<dc03-ip>\nDC03 · Win Server 2016"]
+        SRV1["CASTELBLACK\n<srv02-ip>\nSRV02 · Win Server 2019"]
+        SRV2["BRAAVOS\n<srv03-ip>\nSRV03 · Win Server 2016"]
     end
 
-    WAZUH["Wazuh Manager + Indexer\n192.168.56.50\nUbuntu 22.04 · Wazuh 4.14.10\nOpenSearch · 6 GB RAM"]
+    WAZUH["Wazuh Manager + Indexer\n<wazuh-host>\nUbuntu 22.04 · Wazuh 4.14.10\nOpenSearch · 6 GB RAM"]
 
     ATK -->|"attack traffic"| DC1
     ATK -->|"attack traffic"| DC2
@@ -562,7 +562,7 @@ source nobody had counted.
 | `100392` | 14 | alternative tunnelling tool (chisel/ligolo) by command line |
 | `100393` | 15 | tunnelling activity on a DC |
 
-**Measured gap:** the DC reaches `192.168.56.3` on **port 22 only**, so every tunnel in battery 6 rode
+**Measured gap:** the DC reaches `<attacker-ip>` on **port 22 only**, so every tunnel in battery 6 rode
 SSH. `100388` should have caught them — `100390` never fired (row 31, PARTIAL).
 
 ### 3.11 adcs — see Section 7
@@ -640,7 +640,7 @@ which is visible by reading the XML.
 ## 4. Attack Campaign
 
 48 ground-truth rows: 32 malicious, 10 benign, 6 excluded. All rows are `host=KINGSLANDING`. Scored
-with `--pad 120 --attacker-ip 192.168.56.3 --rules 100100-100699`.
+with `--pad 120 --attacker-ip <attacker-ip> --rules 100100-100699`.
 
 The campaign itself (2026-11-24 23:30 to 2026-11-25 10:25 UTC): 6 batteries, ~1,150 discrete actions,
 33 techniques, ~16,000 DC alerts of which 3,080 at level >= 10. Level distribution: lvl16 665, lvl15
@@ -1444,7 +1444,7 @@ of a match. A cross-check confirmed the one `100131` alert inside that window ca
 not the row's host:
 
 ```
-2026-12-01T21:58:47  agent='winterfell'  ip=192.168.56.11
+2026-12-01T21:58:47  agent='winterfell'  ip=<dc02-ip>
   share=\\*\SYSVOL  subj='robb.stark'
 ```
 
@@ -1473,7 +1473,7 @@ discriminator, not a permission discriminator.** That is a future improvement, n
 **What happened.** The intended way to log a Windows-side action was:
 
 ```bash
-python3 wazuh_eval.py run --label benign --technique "net use SYSVOL" -- net use \\192.168.56.10\SYSVOL
+python3 wazuh_eval.py run --label benign --technique "net use SYSVOL" -- net use \\<dc01-ip>\SYSVOL
 ```
 
 **Wrong hypothesis.** That `run` executes the command in the right place.
@@ -1958,7 +1958,7 @@ wazuh_eval.py score                          # default subcommand
   --alerts <path ...>                        # alerts.json or rotated .gz
   --rules 100100-100699                      # rule-ID range; single range only
   --agent KINGSLANDING                       # filter by agent name or IP
-  --attacker-ip 192.168.56.3                 # attributes unattributed alerts
+  --attacker-ip <attacker-ip>                 # attributes unattributed alerts
   --pad 120                                  # window padding, seconds
   --min-level 0                              # ignore alerts below this level
   --partial-as-tp                            # count PARTIAL as TP
@@ -3326,7 +3326,7 @@ The scorer is not GOAD-specific, but three things in it are.
 |---|---|---|
 | `--agent KINGSLANDING` | CLI | Pass your own agent name; `host_ok()` is case-insensitive (§5.12) |
 | `--rules 100100-100699` | CLI | Single range only — if your custom rules live elsewhere, widen the range |
-| `--attacker-ip 192.168.56.3` | CLI | Only affects attribution of *unplanned* alerts; the matrix does not use it |
+| `--attacker-ip <attacker-ip>` | CLI | Only affects attribution of *unplanned* alerts; the matrix does not use it |
 | `tests.csv` columns | CSV | The 9-column format is fixed; write your own rows against it |
 | `--alerts` default path | `DEFAULT_ALERTS` | Point at a rolling export, or copy `alerts.json` to the host |
 

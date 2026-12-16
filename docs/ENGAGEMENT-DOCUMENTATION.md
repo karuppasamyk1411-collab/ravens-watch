@@ -15,13 +15,13 @@ Where a number is a *model* rather than a *measurement*, it says so explicitly.
 
 | Host | IP | Agent name | Role |
 |---|---|---|---|
-| Wazuh manager / indexer | 192.168.56.50 | — | v4.14.10, single node |
-| KINGSLANDING | 192.168.56.10 | `kingslanding` | DC01, Windows Server 2019 |
-| WINTERFELL | 192.168.56.11 | `winterfell` | DC02 |
-| MEEREEN | 192.168.56.12 | `meereen` | DC03 |
-| CASTELBLACK | 192.168.56.22 | `castelblack` | SRV02 |
-| BRAAVOS | 192.168.56.23 | `braavos` | SRV03 |
-| Attacker | 192.168.56.3 | — | Ubuntu 22.04, impacket 0.13.1 |
+| Wazuh manager / indexer | `<wazuh-host>` | — | v4.14.10, single node |
+| KINGSLANDING | `<dc01-ip>` | `kingslanding` | DC01, Windows Server 2019 |
+| WINTERFELL | `<dc02-ip>` | `winterfell` | DC02 |
+| MEEREEN | `<dc03-ip>` | `meereen` | DC03 |
+| CASTELBLACK | `<srv02-ip>` | `castelblack` | SRV02 |
+| BRAAVOS | `<srv03-ip>` | `braavos` | SRV03 |
+| Attacker | `<attacker-ip>` | — | Ubuntu 22.04, impacket 0.13.1 |
 
 **Domain facts:** `sevenkingdoms.local`, NetBIOS `SEVENKINGDOMS`,
 SID `S-1-5-21-683171255-2908406007-4154336196`
@@ -240,7 +240,7 @@ valid signatures (`OneDriveStandaloneUpdater`, `Zoom`, `slack`, `MicrosoftEdgeUp
 tasks, HKCU COM hijack, double-extension startup items (`invoice.pdf.exe`).
 
 **Battery 6 — Reverse tunnels + BloodHound.** Egress constraint: the DC reaches
-`192.168.56.3` on **port 22 only**, so every tunnel rode SSH.
+`<attacker-ip>` on **port 22 only**, so every tunnel rode SSH.
 
 | # | Shape | Forwarded | Result |
 |---|---|---|---|
@@ -824,7 +824,7 @@ cleanly by event timestamp as shown above.
 ```
 103,974 alerts   rules 100100-100399, level >= 0
 files: Nov 24 (.json.gz), Nov 25 (.json), Dec 1 (.json.gz), Dec 2 (.json)
---agent KINGSLANDING --attacker-ip 192.168.56.3 --pad 120
+--agent KINGSLANDING --attacker-ip <attacker-ip> --pad 120
 ```
 
 ## 9.2 Confusion matrix (rows 7/30 excluded — the canonical set)
@@ -1159,7 +1159,7 @@ timestamps are UTC; lockout threshold is 5 attempts.
 
 | Claim | Reality | Evidence |
 |---|---|---|
-| Battery 2: "AS-REP roast — **No**" | **Yes**, rule `100103` level 12 | alert `_id 1795567932.19647701`, `2026-11-25T00:52:12.952+0000`, `svc_asrep`, `preAuthType 0`, `::ffff:192.168.56.3` |
+| Battery 2: "AS-REP roast — **No**" | **Yes**, rule `100103` level 12 | alert `_id 1795567932.19647701`, `2026-11-25T00:52:12.952+0000`, `svc_asrep`, `preAuthType 0`, `::ffff:<attacker-ip>` |
 | §4.5 "Roasting is invisible / both produced no alerts" | AS-REP **was** detected; only Kerberoast is a gap | `100101` never fired; `100104` fired on a different signal |
 | Battery 2 header "11 detected · 4 missed · 4 weak", "(15 techniques)" | Reconciled to **10 detected / 1 not detected / 2 noise-only / 1 wrong attribution = 14 rows** | the table itself only supports two weak (level-5) detections |
 

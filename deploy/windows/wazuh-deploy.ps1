@@ -20,7 +20,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $ManagerHost = '192.168.56.50',
+    [string] $ManagerHost = '<wazuh-host>',
     [string] $AgentName   = $env:COMPUTERNAME,
     # Empty by default. Callers must NOT pass -Password "" (an empty quoted
     # string is stripped by powershell.exe and the parameter binds to nothing,

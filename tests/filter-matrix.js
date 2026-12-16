@@ -17,8 +17,8 @@
 const puppeteer = require('puppeteer-core');
 const https = require('https');
 
-const BASE = 'https://192.168.56.50';
-const OS_HOST = '192.168.56.50';
+const BASE = 'https://<wazuh-host>';
+const OS_HOST = '<wazuh-host>';
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const IDX = 'wazuh-alerts-*';
 

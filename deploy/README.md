@@ -1,7 +1,7 @@
 # Agent Deployment
 
 Unattended Wazuh agent deployment for the GOAD lab, in both installer flavours.
-Built for Wazuh 4.14.x against a manager at `192.168.56.50`.
+Built for Wazuh 4.14.x against a manager at `<wazuh-host>`.
 
 Both installers do the same four things:
 
@@ -54,7 +54,7 @@ skips the wizard pages and uses the values they were initialised with:
 
 | Field | Silent value |
 | --- | --- |
-| Manager IP | `192.168.56.50` (compiled-in default) |
+| Manager IP | `<wazuh-host>` (compiled-in default) |
 | Agent name | `{computername}` |
 | Password | empty, which becomes `-NoPassword` |
 
@@ -67,7 +67,7 @@ the script directly from an elevated prompt:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File wazuh-deploy.ps1 ^
-  -ManagerHost 192.168.56.50 -AgentName MYHOST -NoPassword ^
+  -ManagerHost <wazuh-host> -AgentName MYHOST -NoPassword ^
   -SysmonConfig .\sysmon-goad.xml ^
   -ResultFile C:\ProgramData\WazuhAutoDeploy\deploy-result.txt
 ```

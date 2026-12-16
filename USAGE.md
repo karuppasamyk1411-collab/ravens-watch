@@ -78,7 +78,7 @@ Live refresh: `python3 wazuh_eval.py score --watch 10`
 
 ```bash
 python3 wazuh_eval.py score --tests tests.csv --rules 100100-100699 --agent KINGSLANDING \
-    --attacker-ip 192.168.56.3 --pad 120 --out-csv results.csv --out-json results.json
+    --attacker-ip <attacker-ip> --pad 120 --out-csv results.csv --out-json results.json
 ```
 
 Example output:
@@ -233,15 +233,15 @@ py wazuh_eval.py score --alerts "C:\Users\me\alerts.json"                 # Wind
 **Check which copy is read**, before concluding anything is broken:
 
 ```bash
-ssh vagrant@192.168.56.50 md5sum /home/vagrant/tests.csv   # what the scorer sees
+ssh vagrant@<wazuh-host> md5sum /home/vagrant/tests.csv   # what the scorer sees
 md5sum tests.csv                                           # what you edited
 ```
 
 If they differ, sync and re-verify — both values must match before you score:
 
 ```bash
-scp tests.csv vagrant@192.168.56.50:/home/vagrant/tests.csv
-md5sum tests.csv && ssh vagrant@192.168.56.50 md5sum /home/vagrant/tests.csv
+scp tests.csv vagrant@<wazuh-host>:/home/vagrant/tests.csv
+md5sum tests.csv && ssh vagrant@<wazuh-host> md5sum /home/vagrant/tests.csv
 
 python3 wazuh_eval.py score --tests tests.csv --alerts /var/ossec/logs/alerts/alerts.json
 ```

@@ -4,8 +4,9 @@
 
 Built and validated against [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (`sevenkingdoms.local`), but the scorer and CSV format work against any Wazuh deployment.
 
-> **⚠ PRIVATE REPO REQUIRED** — keep this repository private. Credentials were scrubbed from
-> the working tree and from git history; the docs describe *where* a password lives, never its value.
+> **Lab-scoped material.** Credentials were scrubbed from the working tree and from git history;
+> the docs describe *where* a password lives, never its value. Lab IPs are shown as placeholders
+> (`<wazuh-host>`, `<dc01-ip>`, `<attacker-ip>`, `<lab-subnet>`) — substitute your own addresses.
 
 > **📁 Evidence is included.** [`evidence/`](./evidence/) holds a read-only export of the 297
 > Wazuh alerts that support the 42 scored rows of `tests.csv`, plus the reconstructed matrix.
@@ -126,13 +127,13 @@ id, label, technique, mitre, host, start, end, expected_rules, notes
 
 | Host | IP | Role |
 |------|----|------|
-| Wazuh manager | 192.168.56.50 | Ubuntu 22.04, Wazuh 4.14 |
-| KINGSLANDING | 192.168.56.10 | DC01, Windows Server 2019 |
-| WINTERFELL | 192.168.56.11 | DC02 |
-| MEEREEN | 192.168.56.12 | DC03 |
-| CASTELBLACK | 192.168.56.22 | SRV02 |
-| BRAAVOS | 192.168.56.23 | SRV03 |
-| Attacker | 192.168.56.3 | Ubuntu 22.04, impacket 0.13.1 |
+| Wazuh manager | `<wazuh-host>` | Ubuntu 22.04, Wazuh 4.14 |
+| KINGSLANDING | `<dc01-ip>` | DC01, Windows Server 2019 |
+| WINTERFELL | `<dc02-ip>` | DC02 |
+| MEEREEN | `<dc03-ip>` | DC03 |
+| CASTELBLACK | `<srv02-ip>` | SRV02 |
+| BRAAVOS | `<srv03-ip>` | SRV03 |
+| Attacker | `<attacker-ip>` | Ubuntu 22.04, impacket 0.13.1 |
 
 ---
 

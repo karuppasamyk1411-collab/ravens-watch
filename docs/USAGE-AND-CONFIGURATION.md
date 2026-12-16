@@ -1,6 +1,6 @@
 # Wazuh — Usage & Configuration Manual
 
-**Server:** `192.168.56.50` · **Version:** 4.14.10 · **Dashboard:** https://192.168.56.50
+**Server:** `<wazuh-host>` · **Version:** 4.14.10 · **Dashboard:** https://`<wazuh-host>`
 **Documented:** 2026-12-02 · every path, field and setting below was read from the running system
 
 ---
@@ -48,10 +48,10 @@
 | Component | What it does | Where it lives |
 |---|---|---|
 | **Agent** | Reads Windows event logs / Linux logs, ships them | every monitored host |
-| **Manager** | Decodes, applies rules, writes alerts | `192.168.56.50` |
+| **Manager** | Decodes, applies rules, writes alerts | `<wazuh-host>` |
 | **Filebeat** | Ships `alerts.json` / `archives.json` into the indexer | same host as manager |
-| **Indexer** | Stores and searches alerts + raw events | `192.168.56.50:9200` |
-| **Dashboard** | Web UI and visualisations | `192.168.56.50:443` |
+| **Indexer** | Stores and searches alerts + raw events | `<wazuh-host>:9200` |
+| **Dashboard** | Web UI and visualisations | `<wazuh-host>:443` |
 
 ## 1.2 The two data streams
 
@@ -92,7 +92,7 @@ what actually happened on the host.
 
 ## 2.1 Logging in
 
-Open **https://192.168.56.50** — the certificate is self-signed, so accept the browser
+Open **https://`<wazuh-host>`** — the certificate is self-signed, so accept the browser
 warning once. Credentials are issued by your administrator.
 
 ## 2.2 The modules you will actually use
@@ -805,9 +805,9 @@ This distinction is the difference between writing a rule and wasting a week.
 
 ```bash
 sudo /var/ossec/bin/manage_agents      # A = add, note the ID and key
-# on the agent, configure <client><server><address>192.168.56.50</address>
+# on the agent, configure <client><server><address><wazuh-host></address>
 # then either auto-enrol:
-sudo /var/ossec/bin/agent-auth -m 192.168.56.50
+sudo /var/ossec/bin/agent-auth -m <wazuh-host>
 # or install the key:
 sudo /var/ossec/bin/manage_agents -i
 ```

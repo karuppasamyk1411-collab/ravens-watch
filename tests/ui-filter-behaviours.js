@@ -23,7 +23,7 @@
 const puppeteer = require('puppeteer-core');
 const https = require('https');
 
-const BASE = 'https://192.168.56.50';
+const BASE = 'https://<wazuh-host>';
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const IDX = 'wazuh-alerts-*';
 const COLS = ['agent.name', 'rule.level', 'rule.id', 'rule.description'];
@@ -49,7 +49,7 @@ function apiCount(query) {
   return new Promise((resolve) => {
     const data = JSON.stringify({ size: 0, track_total_hits: true, query });
     const req = https.request({
-      host: '192.168.56.50', port: 9200, path: `/${IDX}/_search`, method: 'POST',
+      host: '<wazuh-host>', port: 9200, path: `/${IDX}/_search`, method: 'POST',
       rejectUnauthorized: false,
       headers: {
         Authorization: 'Basic ' + Buffer.from('admin:admin').toString('base64'),

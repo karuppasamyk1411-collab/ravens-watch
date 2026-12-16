@@ -15,13 +15,13 @@ Over the month of the engagement I built and validated a Wazuh ruleset against a
 
 | Host | IP | Role | Domain | Notes |
 |---|---|---|---|---|
-| KINGSLANDING | 192.168.56.10 | DC01 | sevenkingdoms.local | Server 2019; 1,050 ETW providers installed |
-| WINTERFELL | 192.168.56.11 | DC02 | north.sevenkingdoms.local | |
-| MEEREEN | 192.168.56.12 | DC03 | essos.local | |
-| CASTELBLACK | 192.168.56.22 | Member server | north.sevenkingdoms.local | |
-| BRAAVOS | 192.168.56.23 | Member server | essos.local | |
-| wazuh-server | 192.168.56.50 | SIEM | — | Ubuntu 22.04.3, Wazuh 4.14.10 all-in-one |
-| kali | 192.168.56.3 | Attacker | — | impacket + bloodhound-python, **no Wazuh agent** |
+| KINGSLANDING | `<dc01-ip>` | DC01 | sevenkingdoms.local | Server 2019; 1,050 ETW providers installed |
+| WINTERFELL | `<dc02-ip>` | DC02 | north.sevenkingdoms.local | |
+| MEEREEN | `<dc03-ip>` | DC03 | essos.local | |
+| CASTELBLACK | `<srv02-ip>` | Member server | north.sevenkingdoms.local | |
+| BRAAVOS | `<srv03-ip>` | Member server | essos.local | |
+| wazuh-server | `<wazuh-host>` | SIEM | — | Ubuntu 22.04.3, Wazuh 4.14.10 all-in-one |
+| kali | `<attacker-ip>` | Attacker | — | impacket + bloodhound-python, **no Wazuh agent** |
 
 **Attack credential:** `vagrant:vagrant` — domain user, local administrator on DC01, **not** domain administrator.
 

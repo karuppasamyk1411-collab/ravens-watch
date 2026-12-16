@@ -41,12 +41,12 @@ Whether the current rule tree clears the warning depends on how far it currently
 ### Network
 
 Static addressing throughout — nothing is DHCP. Create a VirtualBox host-only adapter on
-`192.168.56.0/24` before provisioning anything.
+`<lab-subnet>` before provisioning anything.
 
 | Host | IP |
 |---|---|
-| Wazuh manager | `192.168.56.50` |
-| KINGSLANDING (DC01) | `192.168.56.10` |
+| Wazuh manager | `<wazuh-host>` |
+| KINGSLANDING (DC01) | `<dc01-ip>` |
 
 ---
 
@@ -64,7 +64,7 @@ adapter — create it in VirtualBox → File → Tools → Network Manager befor
 Confirm the DC answers from the manager before continuing:
 
 ```bash
-ping -c 3 192.168.56.10
+ping -c 3 <dc01-ip>
 ```
 
 ---
@@ -158,7 +158,7 @@ Install the matching 4.14.10 MSI on the DC:
 
 ```powershell
 # Elevated PowerShell on KINGSLANDING
-msiexec /i wazuh-agent-4.14.10-1.msi WAZUH_MANAGER="192.168.56.50" /quiet
+msiexec /i wazuh-agent-4.14.10-1.msi WAZUH_MANAGER="<wazuh-host>" /quiet
 Start-Service WazuhSvc
 Get-Service WazuhSvc | Select-Object Status, StartType
 ```
@@ -391,7 +391,7 @@ path — either works on 4.14.10.
 | Filebeat ships the archives | `grep -A5 'archives' /etc/filebeat/filebeat.yml` → `enabled: true` | ✅ / ❌ |
 | Archives index is non-empty | `curl … /wazuh-archives-4.x-*/_count` → count > 0 | ✅ / ❌ |
 | ISM attached to live indices | `_ism/explain/wazuh-alerts-4.x-*` | ✅ / ❌ |
-| Dashboard reachable | browse `https://192.168.56.50` | ✅ / ❌ |
+| Dashboard reachable | browse `https://<wazuh-host>` | ✅ / ❌ |
 
 Field paths differ between indices — **archives use `data.win.system.eventID`, not
 `win.system.eventID`**. The flat form returns 0 on archives (verified: 0 hits flat vs

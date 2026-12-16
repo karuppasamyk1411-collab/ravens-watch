@@ -43,7 +43,7 @@ cat > "$BUILD/etc/wazuh-autodeploy/autodeploy.conf" <<'EOF'
 # To change after install: edit this file and run
 #   sudo dpkg-reconfigure wazuh-autodeploy
 
-MANAGER_IP=192.168.56.50
+MANAGER_IP=<wazuh-host>
 ENROLL_PASSWORD=
 MANAGER_PORT=1514
 ENROLL_PORT=1515

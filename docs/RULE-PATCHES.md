@@ -982,8 +982,8 @@ lines, `wazuh-analysisd -t` `EXIT=0`.
 End-to-end proof, generated rather than inferred:
 
 ```
-02:39:28  accessed \\192.168.56.10\SYSVOL  as sevenkingdoms\vagrant
-02:39:28  accessed \\192.168.56.10\NETLOGON as sevenkingdoms\vagrant
+02:39:28  accessed \\<dc01-ip>\SYSVOL  as sevenkingdoms\vagrant
+02:39:28  accessed \\<dc01-ip>\NETLOGON as sevenkingdoms\vagrant
 02:39:32  new local 5140/5145 on the DC: 20
 
 02:39:45  100131  share=\\*\NETLOGON  subj=vagrant

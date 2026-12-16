@@ -39,8 +39,8 @@
      127.0.0.1 does not match 100633, lsass access from svchost.exe does not
      match 100635, and a machine-account 4648 does not match 100637.
 
-     Live end-to-end against the real GOAD lab (castelblack, 192.168.56.22,
-     accessed over SMB from 192.168.56.1), hit counts read from the index:
+     Live end-to-end against the real GOAD lab (castelblack, <srv02-ip>,
+     accessed over SMB from <host-ip>), hit counts read from the index:
        100632   3 hits  DETECTED  SMBExec __output written to ADMIN$
        100633 220 hits  DETECTED  administrative share C$ accessed off-box
        100634  12 hits  DETECTED  10+ admin-share paths in 60s from one IP
@@ -376,7 +376,7 @@
        PtH tools (CrackMapExec, impacket) authenticate over NTLM with a captured
        hash. Legitimate domain users use Kerberos for network logins; NTLM type 3
        from an off-domain source is the PtH signature.
-       IP negate: DC IPs 192.168.56.10/11/12 (kingslanding/winterfell/meereen),
+       IP negate: DC IPs <dc01-ip>/<dc02-ip>/<dc03-ip> (kingslanding/winterfell/meereen),
        loopback, and the dash placeholder Wazuh inserts when IP is absent.
        Adjust if DCs are at different addresses. -->
   <rule id="100646" level="12">
