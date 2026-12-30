@@ -25,6 +25,7 @@ Built and validated against [GOAD](https://github.com/Orange-Cyberdefense/GOAD) 
 | `docs/ATTACK-COMMAND-MATRIX.md` | Full attack runbook: 162 technique sections with telemetry and verdicts |
 | `docs/RULE-PATCHES.md` | Per-phase rule-change log with before/after alert counts |
 | `docs/ENGAGEMENT-DOCUMENTATION.md` | Environment facts, audit-policy measurements, canonical matrix |
+| `docs/GOAD-LAB-REBUILD.md` | Lab rebuild guide: VM topology, Vagrantfiles, rebuild steps, access cheat-sheet, cleanup record |
 
 ---
 
